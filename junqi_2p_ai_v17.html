@@ -1,0 +1,913 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
+<title>军棋 · 双人/人机大盘 v17</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none}
+html,body{width:100%;height:100%;overflow:hidden;background:#261c12;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;color:#f5ebd6}
+#app{display:flex;flex-direction:column;width:100%;height:100%}
+#topBar{height:46px;flex-shrink:0;background:linear-gradient(180deg,#3c2b1a,#2a1e12);border-bottom:1px solid #5c4328;display:flex;align-items:center;justify-content:space-between;padding:0 6px;gap:4px;z-index:20}
+.tbtn{background:#4d3722;color:#f7ebd4;border:1px solid #755636;border-radius:8px;padding:5px 8px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap}
+.tbtn:active{transform:scale(0.96);background:#63472c}
+#turnBadge{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:6px;padding:5px 8px;border-radius:8px;font-size:12px;font-weight:800;border:1px solid rgba(255,255,255,0.25);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.badge-red{background:linear-gradient(135deg,#b91c1c,#7f1d1d);color:#fff}
+.badge-blue{background:linear-gradient(135deg,#1d4ed8,#1e3a8a);color:#fff}
+.badge-setup{background:linear-gradient(135deg,#92400e,#78350f);color:#fef3c7}
+.badge-over{background:linear-gradient(135deg,#065f46,#064e3b);color:#ecfdf5}
+.c-dot{width:10px;height:10px;border-radius:2px;border:1px solid #fff;flex-shrink:0}
+#boardWrap{flex:1;width:100%;min-height:0;display:flex;align-items:center;justify-content:center;padding:3px;position:relative;overflow:hidden}
+#board{position:relative;background:linear-gradient(180deg,#e9dcc0,#dfd0b0);border:3px solid #6b4e31;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,0.65);overflow:hidden}
+#linesSvg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
+#nodesLayer,#piecesLayer,#fxLayer{position:absolute;inset:0;width:100%;height:100%}
+#nodesLayer{z-index:2}
+#piecesLayer{z-index:4;pointer-events:none}
+#fxLayer{z-index:6;pointer-events:none}
+.node{position:absolute;transform:translate(-50%,-50%);display:flex;align-items:center;justify-content:center;cursor:pointer}
+.node-box{width:84%;height:74%;background:#f7efe0;border:1.5px solid #8a6a47;border-radius:6px;box-shadow:inset 0 1px 0 #fff,0 1px 2px rgba(0,0,0,0.2)}
+.node-camp{width:76%;height:78%;background:#fffdf8;border:2px solid #7a5c3c;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:#8c7355;box-shadow:inset 0 1px 3px rgba(0,0,0,0.12)}
+.node-hq{width:86%;height:78%;background:#fdedec;border:2px solid #c0392b;border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:#b03a2e}
+.last-from::before,.last-to::before{content:"";position:absolute;inset:1px;border-radius:7px;pointer-events:none;z-index:3}
+.last-from::before{border:2px dashed #eab308}
+.last-to::before{border:2px dashed #10b981}
+.valid-move::after{content:"";position:absolute;top:50%;left:50%;width:15px;height:15px;transform:translate(-50%,-50%);border-radius:50%;background:#10b981;border:2px solid #fff;box-shadow:0 0 8px #10b981;animation:pulseDot 1s infinite ease-in-out;z-index:5;pointer-events:none}
+@keyframes pulseDot{0%,100%{transform:translate(-50%,-50%) scale(0.92);opacity:0.9}50%{transform:translate(-50%,-50%) scale(1.18);opacity:1}}
+.piece{position:absolute;transform:translate(-50%,-50%);border-radius:7px;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:auto;cursor:pointer;transition:box-shadow 0.15s;box-shadow:0 3px 6px rgba(0,0,0,0.45),inset 0 1px 0 rgba(255,255,255,0.45);padding:1px 2px;text-align:center}
+.piece-red{background:linear-gradient(180deg,#dc2626,#991b1b);border:1.5px solid #fca5a5;color:#fff}
+.piece-blue{background:linear-gradient(180deg,#2563eb,#1e40af);border:1.5px solid #93c5fd;color:#fff}
+.piece.selected{outline:3px solid #facc15;box-shadow:0 0 14px #facc15;z-index:10}
+.piece.valid-target{outline:2.5px solid #ef4444;box-shadow:0 0 12px #ef4444}
+.piece.valid-target::after{content:"⚔";position:absolute;top:-7px;right:-5px;background:#dc2626;color:#fff;font-size:10px;width:16px;height:16px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:1px solid #fff}
+.p-zh{font-weight:900;line-height:1.08;letter-spacing:0.5px;white-space:nowrap}
+.p-en{font-weight:600;line-height:1.05;opacity:0.9;white-space:nowrap}
+.p-unk{font-weight:900;font-size:18px;opacity:0.85}
+.trail-dot{position:absolute;width:12px;height:12px;border-radius:50%;background:radial-gradient(circle,#fef08a,#f59e0b);transform:translate(-50%,-50%);box-shadow:0 0 10px #f59e0b;animation:fadeTrail 0.65s forwards ease-out}
+@keyframes fadeTrail{0%{opacity:0.95;transform:translate(-50%,-50%) scale(1.1)}100%{opacity:0;transform:translate(-50%,-50%) scale(0.35)}}
+.boom-fx{position:absolute;transform:translate(-50%,-50%);font-size:32px;animation:boomPop 0.55s forwards ease-out;z-index:12}
+@keyframes boomPop{0%{transform:translate(-50%,-50%) scale(0.4);opacity:1}60%{transform:translate(-50%,-50%) scale(1.35);opacity:1}100%{transform:translate(-50%,-50%) scale(1.6);opacity:0}}
+.dying-piece{animation:dieFade 0.65s forwards ease-in;pointer-events:none;z-index:9}
+@keyframes dieFade{0%{opacity:1;transform:translate(-50%,-50%) scale(1) rotate(0deg)}100%{opacity:0;transform:translate(-50%,-50%) scale(0.25) rotate(24deg)}}
+#setupBar{height:48px;flex-shrink:0;background:#2f2114;border-top:1px solid #5c4328;display:flex;align-items:center;justify-content:space-around;padding:0 8px;gap:6px;z-index:20}
+.sbtn{flex:1;height:36px;border-radius:8px;border:1px solid #7c5c3b;background:#4a341f;color:#f7ebd4;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap}
+.sbtn-go{background:linear-gradient(135deg,#15803d,#166534);border-color:#4ade80;color:#fff}
+.hidden{display:none !important}
+.modal-mask{position:fixed;inset:0;background:rgba(15,10,5,0.82);display:flex;align-items:center;justify-content:center;padding:16px;z-index:100}
+.modal-card{width:100%;max-width:380px;background:#f7efe0;color:#2b1e12;border:2px solid #8a6a47;border-radius:16px;padding:18px 16px;box-shadow:0 16px 40px rgba(0,0,0,0.75);text-align:center}
+.modal-title{font-size:19px;font-weight:900;margin-bottom:6px;color:#3b2613}
+.modal-sub{font-size:12px;color:#6b5239;margin-bottom:14px}
+.m-btn{width:100%;padding:12px;margin-bottom:10px;border-radius:12px;border:none;font-size:14px;font-weight:800;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px}
+.m-btn-ai{background:linear-gradient(135deg,#b91c1c,#991b1b);color:#fff}
+.m-btn-2p{background:linear-gradient(135deg,#1d4ed8,#1e3a8a);color:#fff}
+.m-btn-sub{font-size:11px;font-weight:500;opacity:0.9}
+.slot-row{display:flex;align-items:center;justify-content:space-between;background:#ede0c9;border:1px solid #bfa37e;border-radius:10px;padding:8px 10px;margin-bottom:8px;gap:6px}
+.slot-info{text-align:left;font-size:12px;font-weight:700;color:#3d2a17}
+.slot-acts{display:flex;gap:5px}
+.mini-btn{padding:6px 9px;border-radius:7px;border:none;font-size:11px;font-weight:800;cursor:pointer}
+.mb-save{background:#b45309;color:#fff}
+.mb-load{background:#15803d;color:#fff}
+.mb-load:disabled{background:#9ca3af;cursor:not-allowed}
+.close-btn{width:100%;padding:10px;border-radius:10px;border:1px solid #8a6a47;background:#dfd0b4;color:#3b2613;font-size:13px;font-weight:800;cursor:pointer;margin-top:4px}
+.dead-grid{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;max-height:220px;overflow-y:auto;margin-bottom:12px;padding:4px}
+.dead-chip{padding:4px 8px;border-radius:6px;font-size:12px;font-weight:800;color:#fff}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="topBar">
+    <button class="tbtn" id="btnNew">🔄 新局 New</button>
+    <div id="turnBadge" class="badge-setup"><span class="c-dot" style="background:#ef4444"></span><span id="turnText">红方布阵 Red Setup</span></div>
+    <button class="tbtn" id="btnDead">💀 阵亡 Dead(0)</button>
+    <button class="tbtn" id="btnSound">🔊</button>
+  </div>
+  <div id="boardWrap">
+    <div id="board">
+      <svg id="linesSvg"></svg>
+      <div id="nodesLayer"></div>
+      <div id="piecesLayer"></div>
+      <div id="fxLayer"></div>
+    </div>
+  </div>
+  <div id="setupBar">
+    <button class="sbtn" id="btnSetupMenu">📋 布阵 Setup</button>
+    <button class="sbtn" id="btnFirstTurn">⚡ 先手: 红方 Red</button>
+    <button class="sbtn sbtn-go" id="btnStartBattle">✔ 开战 Start</button>
+  </div>
+</div>
+
+<!-- 开局模式弹窗 -->
+<div id="modeModal" class="modal-mask">
+  <div class="modal-card">
+    <div class="modal-title">🎖️ 军棋 · 双人/人机大盘</div>
+    <div class="modal-sub">Junqi Classic · Select Game Mode</div>
+    <button class="m-btn m-btn-ai" id="btnModeAI">
+      <span>🤖 人机对战 · 1P vs AI</span>
+      <span class="m-btn-sub">单人红方布阵，智能暗棋AI蓝方迎战</span>
+    </button>
+    <button class="m-btn m-btn-2p" id="btnMode2P">
+      <span>👥 双人对战 · 2-Player</span>
+      <span class="m-btn-sub">双人同屏轮流布阵与暗棋对弈</span>
+    </button>
+  </div>
+</div>
+
+<!-- 双人交接遮罩 -->
+<div id="passModal" class="modal-mask hidden">
+  <div class="modal-card">
+    <div class="modal-title" id="passTitle">🔄 请交接设备 Pass Device</div>
+    <div class="modal-sub" id="passSub">请将设备交给蓝方，确认对方已避开视线</div>
+    <button class="m-btn m-btn-2p" id="btnPassReady"><span>👁 我已就位 Ready</span></button>
+  </div>
+</div>
+
+<!-- 阵型存取弹窗 -->
+<div id="setupModal" class="modal-mask hidden">
+  <div class="modal-card">
+    <div class="modal-title">📋 阵型管理 Formation</div>
+    <div class="modal-sub" id="setupModalSub">当前阵营专属存档（仅本方可见可用）</div>
+    <button class="m-btn m-btn-ai" id="btnRandSetup" style="margin-bottom:10px">
+      <span>🎲 随机合法布阵 Randomize</span>
+      <span class="m-btn-sub">自动生成符合规则的阵型</span>
+    </button>
+    <div id="slotList"></div>
+    <button class="close-btn" id="btnCloseSetup">✖ 关闭 Close</button>
+  </div>
+</div>
+
+<!-- 阵亡弹窗 -->
+<div id="deadModal" class="modal-mask hidden">
+  <div class="modal-card">
+    <div class="modal-title">💀 我方阵亡记录 My Casualties</div>
+    <div class="modal-sub">暗棋保密规则：仅展示本方已阵亡棋子</div>
+    <div class="dead-grid" id="deadGrid"></div>
+    <button class="close-btn" id="btnCloseDead">✖ 关闭 Close</button>
+  </div>
+</div>
+
+<!-- 结算弹窗 -->
+<div id="winModal" class="modal-mask hidden">
+  <div class="modal-card">
+    <div class="modal-title" id="winTitle">🏆 红方获胜 Red Wins!</div>
+    <div class="modal-sub" id="winSub">军旗被夺 Flag Captured! · 全盘暗棋已揭晓</div>
+    <button class="m-btn m-btn-2p" id="btnCloseWin" style="margin-bottom:0">
+      <span>👁 关闭弹窗 · 查看全盘明牌 View Board</span>
+    </button>
+  </div>
+</div>
+
+<script>
+(function(){
+  const PIECES_DEF = [
+    {rank:9,zh:"司令",en:"Marshal",cnt:1},
+    {rank:8,zh:"军长",en:"General",cnt:1},
+    {rank:7,zh:"师长",en:"Maj.Gen",cnt:2},
+    {rank:6,zh:"旅长",en:"Brig.Gen",cnt:2},
+    {rank:5,zh:"团长",en:"Colonel",cnt:2},
+    {rank:4,zh:"营长",en:"Major",cnt:2},
+    {rank:3,zh:"连长",en:"Captain",cnt:3},
+    {rank:2,zh:"排长",en:"Lieut.",cnt:3},
+    {rank:1,zh:"工兵",en:"Sapper",cnt:3},
+    {rank:10,zh:"地雷",en:"Mine",cnt:3},
+    {rank:11,zh:"炸弹",en:"Bomb",cnt:2},
+    {rank:0,zh:"军旗",en:"Flag",cnt:1}
+  ];
+
+  const CAMPS = new Set(["2,1","2,3","3,2","4,1","4,3","7,1","7,3","8,2","9,1","9,3"]);
+  const HQS = new Set(["0,1","0,3","11,1","11,3"]);
+  const RAIL_ROWS = new Set([1,5,6,10]);
+  const RAIL_COLS = new Set([0,4]);
+  const CROSS_COLS = new Set([0,2,4]);
+
+  let mode = "ai"; // "ai" | "2p"
+  let phase = "mode"; // "mode" | "setup" | "play" | "over"
+  let setupSide = "red";
+  let firstTurn = "red";
+  let turn = "red";
+  let viewer = "red";
+  let soundOn = true;
+  let animating = false;
+  let selected = null;
+  let validMoves = [];
+  let lastMove = null;
+  let board = Array.from({length:12},()=>Array(5).fill(null));
+  let deadList = {red:[],blue:[]};
+  let flagRevealed = {red:false,blue:false};
+  let cellW = 60, cellH = 48;
+
+  const $ = id => document.getElementById(id);
+
+  function speak(txt){
+    if(!soundOn || !window.speechSynthesis) return;
+    try{
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(txt);
+      u.lang = "zh-CN";
+      u.rate = 1.15;
+      window.speechSynthesis.speak(u);
+    }catch(e){}
+  }
+
+  function isRail(r,c){
+    if(RAIL_ROWS.has(r)) return true;
+    if(RAIL_COLS.has(c) && r>=1 && r<=10) return true;
+    if(CROSS_COLS.has(c) && (r===5 || r===6)) return true;
+    return false;
+  }
+
+  function areAdj(r1,c1,r2,c2){
+    const dr = Math.abs(r1-r2), dc = Math.abs(c1-c2);
+    if(dr===0 && dc===0) return false;
+    if(r1===5 && r2===6 || r1===6 && r2===5){
+      return c1===c2 && CROSS_COLS.has(c1);
+    }
+    if(dr<=1 && dc<=1){
+      if(dr+dc===1) return true;
+      return CAMPS.has(r1+","+c1) || CAMPS.has(r2+","+c2);
+    }
+    return false;
+  }
+
+  function areRailAdj(r1,c1,r2,c2){
+    if(!isRail(r1,c1) || !isRail(r2,c2)) return false;
+    const dr = Math.abs(r1-r2), dc = Math.abs(c1-c2);
+    if(r1===5 && r2===6 || r1===6 && r2===5){
+      return c1===c2 && CROSS_COLS.has(c1);
+    }
+    return dr+dc===1;
+  }
+
+  function findRailPath(r1,c1,r2,c2,isSapper){
+    if(!isRail(r1,c1) || !isRail(r2,c2)) return null;
+    if(!isSapper){
+      if(r1===r2 && RAIL_ROWS.has(r1)){
+        const step = c2>c1?1:-1;
+        const path = [[r1,c1]];
+        for(let c=c1+step; c!==c2+step; c+=step){
+          if(c!==c2 && board[r1][c]) return null;
+          path.push([r1,c]);
+        }
+        return path;
+      }
+      if(c1===c2){
+        const step = r2>r1?1:-1;
+        const path = [[r1,c1]];
+        for(let r=r1+step; r!==r2+step; r+=step){
+          if(!areRailAdj(r-step,c1,r,c1)) return null;
+          if(r!==r2 && board[r][c1]) return null;
+          path.push([r,c1]);
+        }
+        return path;
+      }
+      return null;
+    }else{
+      const q = [[[r1,c1]]];
+      const vis = new Set([r1+","+c1]);
+      while(q.length){
+        const path = q.shift();
+        const [cr,cc] = path[path.length-1];
+        if(cr===r2 && cc===c2) return path;
+        const dirs = [[-1,0],[1,0],[0,-1],[0,1]];
+        for(const [dr,dc] of dirs){
+          const nr = cr+dr, nc = cc+dc;
+          if(nr<0||nr>=12||nc<0||nc>=5) continue;
+          const k = nr+","+nc;
+          if(vis.has(k) || !areRailAdj(cr,cc,nr,nc)) continue;
+          if(nr===r2 && nc===c2) return [...path,[nr,nc]];
+          if(!board[nr][nc]){
+            vis.add(k);
+            q.push([...path,[nr,nc]]);
+          }
+        }
+      }
+      return null;
+    }
+  }
+
+  function getValidMoves(r,c){
+    const p = board[r][c];
+    if(!p || p.rank===0 || p.rank===10) return [];
+    if(HQS.has(r+","+c)) return [];
+    const res = [];
+    const seen = new Set();
+    const tryAdd = (nr,nc,path)=>{
+      const k = nr+","+nc;
+      if(seen.has(k)) return;
+      const t = board[nr][nc];
+      if(t && t.side===p.side) return;
+      if(t && CAMPS.has(k)) return;
+      seen.add(k);
+      res.push({r:nr,c:nc,path});
+    };
+    for(let nr=0;nr<12;nr++){
+      for(let nc=0;nc<5;nc++){
+        if(areAdj(r,c,nr,nc)) tryAdd(nr,nc,[[r,c],[nr,nc]]);
+      }
+    }
+    if(isRail(r,c)){
+      for(let nr=0;nr<12;nr++){
+        for(let nc=0;nc<5;nc++){
+          if(nr===r && nc===c) continue;
+          const path = findRailPath(r,c,nr,nc,p.rank===1);
+          if(path) tryAdd(nr,nc,path);
+        }
+      }
+    }
+    return res;
+  }
+
+  function resizeBoard(){
+    const wrap = $("boardWrap");
+    const availW = Math.max(260, wrap.clientWidth - 6);
+    const availH = Math.max(420, wrap.clientHeight - 6);
+    cellW = Math.floor(availW / 5);
+    cellH = Math.floor(availH / 12);
+    const b = $("board");
+    b.style.width = (cellW * 5) + "px";
+    b.style.height = (cellH * 12) + "px";
+    drawBoardStatic();
+    renderPieces();
+  }
+
+  function cx(c){ return (c + 0.5) * cellW; }
+  function cy(r){ return (r + 0.5) * cellH; }
+
+  function drawBoardStatic(){
+    const svg = $("linesSvg");
+    const nl = $("nodesLayer");
+    let s = "";
+    const addRoad = (r1,c1,r2,c2)=>{
+      s += `<line x1="${cx(c1)}" y1="${cy(r1)}" x2="${cx(c2)}" y2="${cy(r2)}" stroke="#8c6d4c" stroke-width="2.5"/>`;
+    };
+    const addRail = (r1,c1,r2,c2)=>{
+      const x1=cx(c1),y1=cy(r1),x2=cx(c2),y2=cy(r2);
+      s += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#292524" stroke-width="5"/>`;
+      s += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#fafaf9" stroke-width="2.6" stroke-dasharray="6,6"/>`;
+    };
+    for(let r=0;r<12;r++){
+      for(let c=0;c<5;c++){
+        if(c+1<5){
+          if(isRail(r,c)&&isRail(r,c+1)&&RAIL_ROWS.has(r)) addRail(r,c,r,c+1);
+          else addRoad(r,c,r,c+1);
+        }
+        if(r+1<12){
+          if(r===5){
+            if(CROSS_COLS.has(c)) addRail(5,c,6,c);
+          }else{
+            if(areRailAdj(r,c,r+1,c)) addRail(r,c,r+1,c);
+            else addRoad(r,c,r+1,c);
+          }
+        }
+        if(r+1<12 && c+1<5 && r!==5){
+          if(CAMPS.has(r+","+c)||CAMPS.has((r+1)+","+(c+1))) addRoad(r,c,r+1,c+1);
+        }
+        if(r+1<12 && c-1>=0 && r!==5){
+          if(CAMPS.has(r+","+c)||CAMPS.has((r+1)+","+(c-1))) addRoad(r,c,r+1,c-1);
+        }
+      }
+    }
+    svg.innerHTML = s;
+
+    let nh = "";
+    for(let r=0;r<12;r++){
+      for(let c=0;c<5;c++){
+        const k = r+","+c;
+        let cls = "node";
+        if(lastMove && lastMove.from[0]===r && lastMove.from[1]===c) cls += " last-from";
+        if(lastMove && lastMove.to[0]===r && lastMove.to[1]===c) cls += " last-to";
+        if(validMoves.some(m=>m.r===r && m.c===c && !board[r][c])) cls += " valid-move";
+        let inner = `<div class="node-box"></div>`;
+        if(CAMPS.has(k)) inner = `<div class="node-camp">行营</div>`;
+        else if(HQS.has(k)) inner = `<div class="node-hq">大本营</div>`;
+        nh += `<div class="${cls}" data-r="${r}" data-c="${c}" style="left:${cx(c)}px;top:${cy(r)}px;width:${cellW}px;height:${cellH}px">${inner}</div>`;
+      }
+    }
+    nl.innerHTML = nh;
+    nl.querySelectorAll(".node").forEach(el=>{
+      el.onclick = () => onCellClick(+el.dataset.r, +el.dataset.c);
+    });
+  }
+
+  function renderPieces(){
+    const pl = $("piecesLayer");
+    let html = "";
+    const pw = Math.floor(cellW * 0.84);
+    const ph = Math.floor(cellH * 0.74);
+    const zhSize = Math.max(13, Math.min(18, Math.floor(ph * 0.44)));
+    const enSize = Math.max(9, Math.min(12, Math.floor(ph * 0.27)));
+
+    for(let r=0;r<12;r++){
+      for(let c=0;c<5;c++){
+        const p = board[r][c];
+        if(!p) continue;
+        const showFace = (phase==="setup" && p.side===setupSide) ||
+                         (phase==="over") ||
+                         (p.side===viewer) ||
+                         (p.rank===0 && flagRevealed[p.side]);
+        let cls = `piece piece-${p.side}`;
+        if(selected && selected.r===r && selected.c===c) cls += " selected";
+        if(validMoves.some(m=>m.r===r && m.c===c)) cls += " valid-target";
+        const content = showFace
+          ? `<div class="p-zh" style="font-size:${zhSize}px">${p.zh}</div><div class="p-en" style="font-size:${enSize}px">${p.en}</div>`
+          : `<div class="p-unk">?</div>`;
+        html += `<div class="${cls}" data-r="${r}" data-c="${c}" style="left:${cx(c)}px;top:${cy(r)}px;width:${pw}px;height:${ph}px">${content}</div>`;
+      }
+    }
+    pl.innerHTML = html;
+    pl.querySelectorAll(".piece").forEach(el=>{
+      el.onclick = (e) => { e.stopPropagation(); onCellClick(+el.dataset.r, +el.dataset.c); };
+    });
+  }
+
+  function isValidPlacement(side, grid){
+    const rows = side==="red" ? [6,7,8,9,10,11] : [0,1,2,3,4,5];
+    const frontRow = side==="red" ? 6 : 5;
+    const backTwo = side==="red" ? [10,11] : [0,1];
+    let flagCnt = 0, total = 0;
+    for(const r of rows){
+      for(let c=0;c<5;c++){
+        const p = grid[r][c];
+        if(CAMPS.has(r+","+c)){
+          if(p) return false;
+          continue;
+        }
+        if(!p || p.side!==side) return false;
+        total++;
+        if(p.rank===0){
+          if(!HQS.has(r+","+c)) return false;
+          flagCnt++;
+        }
+        if(p.rank===10 && !backTwo.includes(r)) return false;
+        if(p.rank===11 && r===frontRow) return false;
+      }
+    }
+    return total===25 && flagCnt===1;
+  }
+
+  function generateRandomSide(side){
+    const rows = side==="red" ? [6,7,8,9,10,11] : [0,1,2,3,4,5];
+    const frontRow = side==="red" ? 6 : 5;
+    const backTwo = side==="red" ? [10,11] : [0,1];
+    const hqList = side==="red" ? [[11,1],[11,3]] : [[0,1],[0,3]];
+
+    for(const r of rows) for(let c=0;c<5;c++) board[r][c] = null;
+
+    const pool = [];
+    PIECES_DEF.forEach(d=>{
+      if(d.rank===0) return;
+      for(let i=0;i<d.cnt;i++) pool.push({side,rank:d.rank,zh:d.zh,en:d.en});
+    });
+
+    const flagPos = hqList[Math.floor(Math.random()*2)];
+    board[flagPos[0]][flagPos[1]] = {side,rank:0,zh:"军旗",en:"Flag"};
+
+    const emptySlots = [];
+    for(const r of rows){
+      for(let c=0;c<5;c++){
+        if(CAMPS.has(r+","+c)) continue;
+        if(board[r][c]) continue;
+        emptySlots.push([r,c]);
+      }
+    }
+
+    const mines = pool.filter(x=>x.rank===10);
+    const bombs = pool.filter(x=>x.rank===11);
+    const others = pool.filter(x=>x.rank!==10 && x.rank!==11);
+
+    const shuffle = arr => { for(let i=arr.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [arr[i],arr[j]]=[arr[j],arr[i]]; } };
+
+    const mineSlots = emptySlots.filter(([r])=>backTwo.includes(r));
+    shuffle(mineSlots);
+    mines.forEach((m,i)=>{ const [r,c]=mineSlots[i]; board[r][c]=m; });
+
+    const remAfterMines = emptySlots.filter(([r,c])=>!board[r][c]);
+    const bombSlots = remAfterMines.filter(([r])=>r!==frontRow);
+    shuffle(bombSlots);
+    bombs.forEach((b,i)=>{ const [r,c]=bombSlots[i]; board[r][c]=b; });
+
+    const remFinal = emptySlots.filter(([r,c])=>!board[r][c]);
+    shuffle(remFinal);
+    shuffle(others);
+    others.forEach((o,i)=>{ const [r,c]=remFinal[i]; board[r][c]=o; });
+  }
+
+  function updateUI(){
+    const badge = $("turnBadge");
+    const txt = $("turnText");
+    const dot = badge.querySelector(".c-dot");
+    $("btnDead").textContent = `💀 阵亡 Dead(${deadList[viewer].length})`;
+
+    if(phase==="setup"){
+      $("setupBar").classList.remove("hidden");
+      badge.className = "badge-setup";
+      dot.style.background = setupSide==="red" ? "#ef4444" : "#3b82f6";
+      txt.textContent = setupSide==="red" ? "红方布阵 Red Setup" : "蓝方布阵 Blue Setup";
+      $("btnFirstTurn").textContent = firstTurn==="red" ? "⚡ 先手: 红方 Red" : "⚡ 先手: 蓝方 Blue";
+    }else if(phase==="play"){
+      $("setupBar").classList.add("hidden");
+      badge.className = turn==="red" ? "badge-red" : "badge-blue";
+      dot.style.background = turn==="red" ? "#fca5a5" : "#93c5fd";
+      txt.textContent = turn==="red" ? "红方走棋 Red Turn" : "蓝方走棋 Blue Turn";
+    }else if(phase==="over"){
+      $("setupBar").classList.add("hidden");
+      badge.className = "badge-over";
+      dot.style.background = "#34d399";
+      txt.textContent = "对局结束 · 全盘明牌 Game Over";
+    }
+    drawBoardStatic();
+    renderPieces();
+  }
+
+  function onCellClick(r,c){
+    if(animating || phase==="mode" || phase==="over") return;
+
+    if(phase==="setup"){
+      const rows = setupSide==="red" ? [6,7,8,9,10,11] : [0,1,2,3,4,5];
+      if(!rows.includes(r) || CAMPS.has(r+","+c)) return;
+      if(!selected){
+        if(board[r][c]) selected = {r,c};
+      }else{
+        if(selected.r===r && selected.c===c){
+          selected = null;
+        }else{
+          const tmp = board[selected.r][selected.c];
+          board[selected.r][selected.c] = board[r][c];
+          board[r][c] = tmp;
+          if(!isValidPlacement(setupSide, board)){
+            board[r][c] = board[selected.r][selected.c];
+            board[selected.r][selected.c] = tmp;
+            speak("布阵位置不合法");
+          }
+          selected = null;
+        }
+      }
+      renderPieces();
+      return;
+    }
+
+    if(phase==="play"){
+      if(mode==="ai" && turn==="blue") return;
+      const mv = validMoves.find(m=>m.r===r && m.c===c);
+      if(selected && mv){
+        executeMove(selected.r, selected.c, r, c, mv.path);
+        return;
+      }
+      const p = board[r][c];
+      if(p && p.side===turn){
+        selected = {r,c};
+        validMoves = getValidMoves(r,c);
+      }else{
+        selected = null;
+        validMoves = [];
+      }
+      drawBoardStatic();
+      renderPieces();
+    }
+  }
+
+  function resolveCombat(att, def){
+    if(def.rank===0) return "win";
+    if(att.rank===11 || def.rank===11) return "both";
+    if(def.rank===10){
+      return att.rank===1 ? "win" : "both";
+    }
+    if(att.rank > def.rank) return "win";
+    if(att.rank < def.rank) return "lose";
+    return "both";
+  }
+
+  async function executeMove(r1,c1,r2,c2,path){
+    animating = true;
+    selected = null;
+    validMoves = [];
+    drawBoardStatic();
+
+    const att = board[r1][c1];
+    const def = board[r2][c2];
+    const fx = $("fxLayer");
+    fx.innerHTML = "";
+
+    const pw = Math.floor(cellW * 0.84);
+    const ph = Math.floor(cellH * 0.74);
+    const zhSize = Math.max(13, Math.min(18, Math.floor(ph * 0.44)));
+    const enSize = Math.max(9, Math.min(12, Math.floor(ph * 0.27)));
+    const showFace = (att.side===viewer);
+
+    const mover = document.createElement("div");
+    mover.className = `piece piece-${att.side}`;
+    mover.style.width = pw + "px";
+    mover.style.height = ph + "px";
+    mover.style.left = cx(c1) + "px";
+    mover.style.top = cy(r1) + "px";
+    mover.style.zIndex = "15";
+    mover.innerHTML = showFace
+      ? `<div class="p-zh" style="font-size:${zhSize}px">${att.zh}</div><div class="p-en" style="font-size:${enSize}px">${att.en}</div>`
+      : `<div class="p-unk">?</div>`;
+
+    board[r1][c1] = null;
+    renderPieces();
+    fx.appendChild(mover);
+
+    const stepDelay = Math.max(85, Math.min(150, Math.floor(650 / Math.max(1, path.length-1))));
+    for(let i=1;i<path.length;i++){
+      const [pr,pc] = path[i];
+      const dot = document.createElement("div");
+      dot.className = "trail-dot";
+      dot.style.left = cx(path[i-1][1]) + "px";
+      dot.style.top = cy(path[i-1][0]) + "px";
+      fx.appendChild(dot);
+
+      mover.style.transition = `left ${stepDelay}ms linear, top ${stepDelay}ms linear`;
+      mover.style.left = cx(pc) + "px";
+      mover.style.top = cy(pr) + "px";
+      await new Promise(res=>setTimeout(res, stepDelay));
+    }
+
+    lastMove = {from:[r1,c1], to:[r2,c2]};
+
+    if(!def){
+      board[r2][c2] = att;
+      fx.innerHTML = "";
+    }else{
+      const outcome = resolveCombat(att, def);
+      const boom = document.createElement("div");
+      boom.className = "boom-fx";
+      boom.textContent = "💥";
+      boom.style.left = cx(c2) + "px";
+      boom.style.top = cy(r2) + "px";
+      fx.appendChild(boom);
+
+      const addDying = (pieceObj)=>{
+        const dp = document.createElement("div");
+        dp.className = `piece piece-${pieceObj.side} dying-piece`;
+        dp.style.width = pw + "px";
+        dp.style.height = ph + "px";
+        dp.style.left = cx(c2) + "px";
+        dp.style.top = cy(r2) + "px";
+        const vis = (pieceObj.side===viewer) || (pieceObj.rank===0 && flagRevealed[pieceObj.side]);
+        dp.innerHTML = vis
+          ? `<div class="p-zh" style="font-size:${zhSize}px">${pieceObj.zh}</div><div class="p-en" style="font-size:${enSize}px">${pieceObj.en}</div>`
+          : `<div class="p-unk">?</div>`;
+        fx.appendChild(dp);
+      };
+
+      if(outcome==="win"){
+        deadList[def.side].push(def);
+        if(def.rank===9) flagRevealed[def.side] = true;
+        addDying(def);
+        board[r2][c2] = att;
+        speak(att.side===viewer ? "吃掉敌子" : "我方受损");
+      }else if(outcome==="lose"){
+        deadList[att.side].push(att);
+        if(att.rank===9) flagRevealed[att.side] = true;
+        addDying(att);
+        speak(att.side===viewer ? "进攻失利" : "成功守住");
+      }else{
+        deadList[att.side].push(att);
+        deadList[def.side].push(def);
+        if(att.rank===9) flagRevealed[att.side] = true;
+        if(def.rank===9) flagRevealed[def.side] = true;
+        addDying(att);
+        addDying(def);
+        board[r2][c2] = null;
+        speak("同归于尽");
+      }
+
+      mover.remove();
+      renderPieces();
+      await new Promise(res=>setTimeout(res, 680));
+      fx.innerHTML = "";
+
+      if(def.rank===0 && outcome==="win"){
+        endGame(att.side, "军旗被夺 Flag Captured!");
+        animating = false;
+        return;
+      }
+    }
+
+    const nextSide = turn==="red" ? "blue" : "red";
+    if(!hasAnyMove(nextSide)){
+      endGame(turn, "对手无子可走 No Moves Left!");
+      animating = false;
+      return;
+    }
+
+    turn = nextSide;
+    animating = false;
+
+    if(mode==="2p"){
+      viewer = turn;
+      $("passTitle").textContent = turn==="red" ? "🔄 请交接给红方 Pass to Red" : "🔄 请交接给蓝方 Pass to Blue";
+      $("passSub").textContent = turn==="red" ? "请确认蓝方已避开视线" : "请确认红方已避开视线";
+      $("passModal").classList.remove("hidden");
+    }
+    updateUI();
+
+    if(mode==="ai" && turn==="blue" && phase==="play"){
+      setTimeout(runAITurn, 420);
+    }
+  }
+
+  function hasAnyMove(side){
+    for(let r=0;r<12;r++){
+      for(let c=0;c<5;c++){
+        if(board[r][c] && board[r][c].side===side){
+          if(getValidMoves(r,c).length>0) return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  function runAITurn(){
+    if(phase!=="play" || turn!=="blue" || animating) return;
+    const all = [];
+    for(let r=0;r<12;r++){
+      for(let c=0;c<5;c++){
+        const p = board[r][c];
+        if(p && p.side==="blue"){
+          const mvs = getValidMoves(r,c);
+          mvs.forEach(m=>{
+            let score = Math.random()*8 + m.r * 1.5;
+            const target = board[m.r][m.c];
+            if(target){
+              if(target.rank===0 && flagRevealed.red) score += 500;
+              else if(p.rank===11) score += 22;
+              else if(p.rank===1 && m.r>=10) score += 35;
+              else score += p.rank * 3;
+            }
+            if(CAMPS.has(m.r+","+m.c)) score += 12;
+            all.push({r,c,m,score});
+          });
+        }
+      }
+    }
+    if(!all.length){
+      endGame("red", "蓝方无子可走 Blue Blocked!");
+      return;
+    }
+    all.sort((a,b)=>b.score-a.score);
+    const pick = all[0];
+    executeMove(pick.r, pick.c, pick.m.r, pick.m.c, pick.m.path);
+  }
+
+  function endGame(winner, reason){
+    phase = "over";
+    selected = null;
+    validMoves = [];
+    updateUI();
+    $("winTitle").textContent = winner==="red" ? "🏆 红方获胜 Red Wins!" : "🏆 蓝方获胜 Blue Wins!";
+    $("winSub").textContent = `${reason} · 全盘暗棋已揭晓`;
+    $("winModal").classList.remove("hidden");
+    speak(winner==="red" ? "红方获胜" : "蓝方获胜");
+  }
+
+  function startNewSession(m){
+    mode = m;
+    phase = "setup";
+    setupSide = "red";
+    viewer = "red";
+    firstTurn = "red";
+    selected = null;
+    validMoves = [];
+    lastMove = null;
+    deadList = {red:[],blue:[]};
+    flagRevealed = {red:false,blue:false};
+    board = Array.from({length:12},()=>Array(5).fill(null));
+    generateRandomSide("red");
+    generateRandomSide("blue");
+    $("modeModal").classList.add("hidden");
+    $("winModal").classList.add("hidden");
+    resizeBoard();
+    updateUI();
+  }
+
+  function renderSlots(){
+    const list = $("slotList");
+    const sideLabel = setupSide==="red" ? "红方 Red" : "蓝方 Blue";
+    $("setupModalSub").textContent = `当前 [${sideLabel}] 专属存档（仅本方可见可用）`;
+    let h = "";
+    for(let i=1;i<=3;i++){
+      const key = `jq2p_v17_slot_${setupSide}_${i}`;
+      const raw = localStorage.getItem(key);
+      h += `<div class="slot-row">
+        <div class="slot-info">📁 ${sideLabel} 阵型 ${i} <span style="font-weight:500;color:#785c3a">(${raw?"已保存 Saved":"空 Empty"})</span></div>
+        <div class="slot-acts">
+          <button class="mini-btn mb-save" data-act="save" data-i="${i}">💾 存储</button>
+          <button class="mini-btn mb-load" data-act="load" data-i="${i}" ${raw?"":"disabled"}>📂 提取</button>
+        </div>
+      </div>`;
+    }
+    list.innerHTML = h;
+    list.querySelectorAll(".mini-btn").forEach(btn=>{
+      btn.onclick = ()=>{
+        const idx = btn.dataset.i;
+        const key = `jq2p_v17_slot_${setupSide}_${idx}`;
+        const rows = setupSide==="red" ? [6,7,8,9,10,11] : [0,1,2,3,4,5];
+        if(btn.dataset.act==="save"){
+          const snap = rows.map(r=>board[r].map(p=>p?{rank:p.rank,zh:p.zh,en:p.en}:null));
+          localStorage.setItem(key, JSON.stringify(snap));
+          renderSlots();
+        }else{
+          const raw = localStorage.getItem(key);
+          if(!raw) return;
+          const snap = JSON.parse(raw);
+          const backup = rows.map(r=>[...board[r]]);
+          rows.forEach((r,ri)=>{
+            for(let c=0;c<5;c++){
+              const item = snap[ri][c];
+              board[r][c] = item ? {side:setupSide,rank:item.rank,zh:item.zh,en:item.en} : null;
+            }
+          });
+          if(!isValidPlacement(setupSide, board)){
+            rows.forEach((r,ri)=>board[r]=backup[ri]);
+            speak("存档阵型无效");
+          }else{
+            selected = null;
+            renderPieces();
+            $("setupModal").classList.add("hidden");
+          }
+        }
+      };
+    });
+  }
+
+  $("btnModeAI").onclick = () => startNewSession("ai");
+  $("btnMode2P").onclick = () => startNewSession("2p");
+  $("btnNew").onclick = () => { $("modeModal").classList.remove("hidden"); };
+  $("btnSound").onclick = () => {
+    soundOn = !soundOn;
+    $("btnSound").textContent = soundOn ? "🔊" : "🔇";
+  };
+  $("btnFirstTurn").onclick = () => {
+    firstTurn = firstTurn==="red" ? "blue" : "red";
+    updateUI();
+  };
+  $("btnSetupMenu").onclick = () => {
+    renderSlots();
+    $("setupModal").classList.remove("hidden");
+  };
+  $("btnRandSetup").onclick = () => {
+    generateRandomSide(setupSide);
+    selected = null;
+    renderPieces();
+    $("setupModal").classList.add("hidden");
+  };
+  $("btnCloseSetup").onclick = () => $("setupModal").classList.add("hidden");
+
+  $("btnStartBattle").onclick = () => {
+    if(!isValidPlacement(setupSide, board)){
+      generateRandomSide(setupSide);
+    }
+    if(mode==="2p" && setupSide==="red"){
+      setupSide = "blue";
+      viewer = "blue";
+      selected = null;
+      $("passTitle").textContent = "🔄 蓝方布阵 Blue Setup";
+      $("passSub").textContent = "红方布阵完成，请交接设备给蓝方布阵";
+      $("passModal").classList.remove("hidden");
+      updateUI();
+      return;
+    }
+    phase = "play";
+    turn = firstTurn;
+    viewer = mode==="ai" ? "red" : turn;
+    selected = null;
+    validMoves = [];
+    if(mode==="2p"){
+      $("passTitle").textContent = turn==="red" ? "🔄 请交接给红方 Pass to Red" : "🔄 请交接给蓝方 Pass to Blue";
+      $("passSub").textContent = "双方布阵完毕，请先手方就位开始对弈";
+      $("passModal").classList.remove("hidden");
+    }
+    updateUI();
+    if(mode==="ai" && turn==="blue"){
+      setTimeout(runAITurn, 450);
+    }
+  };
+
+  $("btnPassReady").onclick = () => {
+    $("passModal").classList.add("hidden");
+    renderPieces();
+  };
+
+  $("btnDead").onclick = () => {
+    const grid = $("deadGrid");
+    const arr = deadList[viewer] || [];
+    grid.innerHTML = arr.length
+      ? arr.map(p=>`<span class="dead-chip piece-${p.side}">${p.zh} ${p.en}</span>`).join("")
+      : `<span style="font-size:13px;color:#785c3a">暂无阵亡棋子 None</span>`;
+    $("deadModal").classList.remove("hidden");
+  };
+  $("btnCloseDead").onclick = () => $("deadModal").classList.add("hidden");
+
+  // 结算弹窗仅关闭窗口，保留全盘明牌供双方查看
+  $("btnCloseWin").onclick = () => {
+    $("winModal").classList.add("hidden");
+    renderPieces();
+  };
+
+  window.addEventListener("resize", resizeBoard);
+  resizeBoard();
+})();
+</script>
+</body>
+</html>

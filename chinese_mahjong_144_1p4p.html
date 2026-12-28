@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-select:none">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>144张中国麻将 1P/4P Mahjong</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none}
+body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue",sans-serif;background:#0d3b26;color:#f5f5f5;height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+.top-bar{height:44px;background:#09291a;display:flex;align-items:center;justify-content:space-between;padding:0 10px;border-bottom:1px solid #1b5e3f;flex-shrink:0}
+.title-box{font-size:13.5px;font-weight:bold;color:#ffca28}
+.info-pill{font-size:11px;background:#144d32;padding:3px 8px;border-radius:10px;border:1px solid #2e7d56;color:#c8e6c9;font-weight:bold}
+.btn-sm{padding:5px 9px;border-radius:8px;border:1px solid #2e7d56;background:#185c3c;color:#fff;font-size:11px;font-weight:bold;cursor:pointer}
+.btn-sm:active{background:#237a51}
+
+.table-area{flex:1;display:flex;flex-direction:column;justify-content:space-between;padding:5px;position:relative;overflow:hidden}
+.opp-top{display:flex;flex-direction:column;align-items:center;gap:2px}
+.opp-label{font-size:10px;color:#a5d6a7;font-weight:bold;display:flex;align-items:center;gap:4px}
+.opp-label.active{color:#ffca28}
+.fl-badge{background:#ad1457;color:#fff;padding:1px 4px;border-radius:5px;font-size:9px}
+.mini-hand{display:flex;gap:1.5px;justify-content:center}
+.tb-h{width:12px;height:17px;background:linear-gradient(180deg,#1b5e20,#2e7d32);border:1px solid #a5d6a7;border-radius:2px}
+.tb-v{width:17px;height:11px;background:linear-gradient(90deg,#1b5e20,#2e7d32);border:1px solid #a5d6a7;border-radius:2px}
+
+.mid-row{flex:1;display:flex;align-items:center;justify-content:space-between;gap:4px;min-height:0;margin:3px 0}
+.opp-side{display:flex;flex-direction:column;align-items:center;gap:3px;width:25px;flex-shrink:0}
+.side-hand{display:flex;flex-direction:column;gap:1.5px}
+
+.center-river{flex:1;height:100%;background:rgba(6,32,20,0.6);border:1.5px solid #1f6b47;border-radius:12px;padding:5px;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden}
+.river-grid{display:flex;flex-wrap:wrap;gap:2.5px;align-content:flex-start;overflow-y:auto;flex:1;padding:2px}
+.d-tile{width:26px;height:36px;background:linear-gradient(180deg,#fff,#f4eee1);border:1px solid #b0a295;border-bottom:2px solid #6d4c41;border-radius:4px;display:flex;align-items:center;justify-content:center;padding:1px}
+.d-tile.latest{border:2px solid #ff1744;box-shadow:0 0 7px rgba(255,23,68,0.85);transform:scale(1.05)}
+
+.tray-row{min-height:36px;display:flex;align-items:center;justify-content:space-between;gap:4px;padding-top:2px;overflow-x:auto;flex-shrink:0;border-top:1px dashed rgba(255,255,255,0.12)}
+.melds-bar{display:flex;align-items:center;gap:4px}
+.flowers-bar{display:flex;align-items:center;gap:2px;margin-left:auto}
+.meld-grp{display:flex;gap:1px;background:rgba(0,0,0,0.28);padding:2px 3px;border-radius:5px;border:1px solid rgba(255,255,255,0.16)}
+.m-tile{width:23px;height:31px;background:linear-gradient(180deg,#fff,#f4eee1);border:1px solid #999;border-bottom:2px solid #6d4c41;border-radius:3px;display:flex;align-items:center;justify-content:center;padding:1px}
+.f-tile{width:22px;height:30px;background:linear-gradient(180deg,#fff8e1,#ffecb3);border:1px solid #ffb300;border-bottom:2px solid #e65100;border-radius:3px;display:flex;align-items:center;justify-content:center;padding:1px}
+
+.action-bar{height:40px;display:flex;align-items:center;justify-content:center;gap:7px;flex-shrink:0}
+.act-btn{padding:7px 12px;border-radius:9px;border:none;font-size:12px;font-weight:900;color:#fff;cursor:pointer;box-shadow:0 3px 8px rgba(0,0,0,0.5)}
+.btn-hu{background:linear-gradient(180deg,#ff1744,#b71c1c);border:1.5px solid #ffca28}
+.btn-gang{background:#e65100}
+.btn-peng{background:#1565c0}
+.btn-chi{background:#2e7d32}
+.btn-skip{background:#455a64}
+
+.player-area{background:#09291a;border-top:1.5px solid #1b5e3f;padding:5px 5px 14px;flex-shrink:0}
+.p-status{display:flex;justify-content:space-between;align-items:center;padding:0 5px 4px;font-size:11px;color:#c8e6c9}
+.hand-row{display:flex;align-items:flex-end;justify-content:center;gap:2px;height:66px;padding-top:8px}
+.h-tile{flex:1;max-width:35px;height:54px;background:linear-gradient(180deg,#fff,#f3ede0);border:1px solid #bcaaa4;border-bottom:4px solid #5d4037;border-radius:5px;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:transform 0.12s;box-shadow:0 2px 5px rgba(0,0,0,0.5);padding:1px}
+.h-tile.selected{transform:translateY(-10px);border:2px solid #00e676;box-shadow:0 5px 11px rgba(0,230,118,0.5)}
+.h-tile.drawn-gap{margin-left:6px}
+.t-svg{width:100%;height:100%;display:block}
+
+.modal{position:fixed;inset:0;background:rgba(0,0,0,0.92);z-index:50;display:flex;align-items:center;justify-content:center;padding:18px}
+.pass-overlay{position:fixed;inset:0;background:#071f14;z-index:45;display:none;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center}
+.card{background:#123826;border:2px solid #ffca28;border-radius:18px;padding:20px 16px;width:100%;max-width:365px;text-align:center}
+.card h2{font-size:19px;color:#ffca28;margin-bottom:8px;line-height:1.3}
+.card p{font-size:12px;color:#e0f2f1;margin-bottom:13px;line-height:1.45}
+.mode-btn{width:100%;padding:12px;border-radius:12px;border:1.5px solid #66bb6a;background:#2e7d32;color:#fff;font-size:13.5px;font-weight:bold;cursor:pointer;margin-top:8px;line-height:1.3}
+.mode-btn.alt{background:#1565c0;border-color:#64b5f6}
+.win-hand{display:flex;flex-wrap:wrap;gap:3px;justify-content:center;margin:10px 0;background:rgba(0,0,0,0.3);padding:8px;border-radius:10px}
+</style>
+</head>
+<body>
+
+<div class="top-bar">
+  <div class="title-box" id="topTitle">🀄 144张麻将 Mahjong</div>
+  <div class="info-pill" id="wallInfo">余牌 Wall: 91</div>
+  <button class="btn-sm" onclick="openSetup()">新局 New</button>
+</div>
+
+<div class="table-area">
+  <div class="opp-top">
+    <div class="opp-label" id="lblTop">对家 Across</div>
+    <div class="mini-hand" id="handTop"></div>
+  </div>
+
+  <div class="mid-row">
+    <div class="opp-side">
+      <div class="opp-label" id="lblLeft" style="writing-mode:vertical-rl">上家 Left</div>
+      <div class="side-hand" id="handLeft"></div>
+    </div>
+
+    <div class="center-river">
+      <div style="font-size:10px;color:#80cbc4;display:flex;justify-content:space-between">
+        <span>牌河 Discard Pool</span>
+        <span id="lastNote">等待出牌...</span>
+      </div>
+      <div class="river-grid" id="riverGrid"></div>
+      <div class="tray-row">
+        <div class="melds-bar" id="viewMelds"></div>
+        <div class="flowers-bar" id="viewFlowers"></div>
+      </div>
+    </div>
+
+    <div class="opp-side">
+      <div class="opp-label" id="lblRight" style="writing-mode:vertical-rl">下家 Right</div>
+      <div class="side-hand" id="handRight"></div>
+    </div>
+  </div>
+
+  <div class="action-bar" id="actionBar"></div>
+</div>
+
+<div class="player-area">
+  <div class="p-status">
+    <span id="turnPrompt" style="font-weight:bold;color:#ffca28">你的回合 Your Turn</span>
+    <span id="scoreText">积分 Score: 0</span>
+  </div>
+  <div class="hand-row" id="viewHand"></div>
+</div>
+
+<!-- Pass-and-Play Privacy Overlay for 4P -->
+<div class="pass-overlay" id="passOverlay">
+  <div class="card">
+    <div style="font-size:40px;margin-bottom:8px">🙈🀄</div>
+    <h2 id="passTitle">请将手机交给【东家】</h2>
+    <p id="passSub">为防偷看手牌，当前已隐藏牌面。<br>Pass the device to the next player before revealing.</p>
+    <button class="mode-btn" id="passConfirmBtn" onclick="revealPassSeat()">我是【东家】，查看手牌 / Reveal Hand</button>
+  </div>
+</div>
+
+<!-- Setup / Result Modal -->
+<div class="modal" id="gameModal">
+  <div class="card">
+    <h2 id="modalTitle">🀄 144张标准中国麻将<br>144-Tile Mahjong (1P / 4P)</h2>
+    <p id="modalSub">完整 144 张标准矢量牌面（含春夏秋冬、梅兰竹菊 8 张花牌自动补花）！支持吃、碰、杠、自摸与点炮胡牌，并附带防偷看交接遮罩！<br>Full 144-tile vector Mahjong with 8 Flower tiles, Chow/Pong/Kong/Win & anti-peek pass screen!</p>
+    <div class="win-hand" id="modalTiles" style="display:none"></div>
+    <button class="mode-btn" onclick="startGame('1p')">单人打 3 家电脑（1P vs 3 AI）<br><span style="font-size:11px;font-weight:normal">Solo vs 3 AI Opponents</span></button>
+    <button class="mode-btn alt" onclick="startGame('4p')">4 人同屏轮流对战（带交接遮罩）<br><span style="font-size:11px;font-weight:normal">4 Players Pass & Play (Anti-Peek)</span></button>
+  </div>
+</div>
+
+<script>
+const NUM_ZH = new Array('','一','二','三','四','五','六','七','八','九');
+const SEAT_ZH = new Array('南家(P1)', '东家(P2)', '北家(P3)', '西家(P4)');
+const SEAT_EN = new Array('South P1', 'East P2', 'North P3', 'West P4');
+const TILE_DEFS = new Array();
+
+function buildSvg(suit, num, id){
+  let g = '<svg class="t-svg" viewBox="0 0 60 84">';
+  const dot = function(cx,cy,r,col){
+    return '<circle cx="'+cx+'" cy="'+cy+'" r="'+r+'" fill="'+col+'"/><circle cx="'+cx+'" cy="'+cy+'" r="'+(r*0.66)+'" fill="none" stroke="#fff" stroke-width="1.3"/><circle cx="'+cx+'" cy="'+cy+'" r="'+(r*0.26)+'" fill="#fff"/>';
+  };
+  const stk = function(x,y,w,h,col){
+    return '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+(w/2)+'" fill="'+col+'"/><line x1="'+(x+2)+'" y1="'+(y+h*0.34)+'" x2="'+(x+w-2)+'" y2="'+(y+h*0.34)+'" stroke="#fff" stroke-width="1.2"/><line x1="'+(x+2)+'" y1="'+(y+h*0.66)+'" x2="'+(x+w-2)+'" y2="'+(y+h*0.66)+'" stroke="#fff" stroke-width="1.2"/>';
+  };
+  const R='#c62828', G='#2e7d32', B='#1565c0';
+  if(suit==='wan'){
+    g+='<text x="30" y="34" text-anchor="middle" font-size="30" font-weight="900" fill="'+B+'">'+NUM_ZH[num]+'</text><text x="30" y="69" text-anchor="middle" font-size="32" font-weight="900" fill="'+R+'">萬</text><text x="51" y="13" text-anchor="middle" font-size="11" font-weight="bold" fill="#888">'+num+'W</text>';
+  } else if(suit==='tong'){
+    if(num===1) g+='<circle cx="30" cy="42" r="23" fill="'+R+'"/><circle cx="30" cy="42" r="17" fill="none" stroke="#ffca28" stroke-width="2" stroke-dasharray="4,3"/><circle cx="30" cy="42" r="10" fill="'+G+'" stroke="#fff" stroke-width="1.5"/><circle cx="30" cy="42" r="4" fill="#fff"/>';
+    else if(num===2) g+=dot(30,23,13,G)+dot(30,61,13,B);
+    else if(num===3) g+=dot(16,18,10,B)+dot(30,42,10,R)+dot(44,66,10,G);
+    else if(num===4) g+=dot(18,23,11,B)+dot(42,23,11,G)+dot(18,61,11,G)+dot(42,61,11,B);
+    else if(num===5) g+=dot(16,19,9.5,B)+dot(44,19,9.5,G)+dot(30,42,9.5,R)+dot(16,65,9.5,G)+dot(44,65,9.5,B);
+    else if(num===6) g+=dot(18,18,9.5,G)+dot(42,18,9.5,G)+dot(18,43,9.5,R)+dot(42,43,9.5,R)+dot(18,66,9.5,R)+dot(42,66,9.5,R);
+    else if(num===7){ g+=dot(15,15,8,G)+dot(30,21,8,G)+dot(45,27,8,G)+dot(18,46,8.5,R)+dot(42,46,8.5,R)+dot(18,67,8.5,R)+dot(42,67,8.5,R); }
+    else if(num===8){ new Array(14,32,51,69).forEach(function(y){g+=dot(19,y,7.8,B)+dot(41,y,7.8,B);}); }
+    else if(num===9){ const ys=new Array(16,42,68),cs=new Array(B,R,G); for(let r=0;r<3;r++) g+=dot(14,ys[r],8.2,cs[r])+dot(30,ys[r],8.2,cs[r])+dot(46,ys[r],8.2,cs[r]); }
+  } else if(suit==='tiao'){
+    if(num===1){
+      g+='<circle cx="30" cy="44" r="21" fill="#e8f5e9" stroke="'+G+'" stroke-width="1.5"/><path d="M22,55 Q18,38 28,28 Q35,20 42,27 Q37,33 39,43 Q43,53 31,58 Z" fill="'+G+'"/><path d="M26,48 Q34,42 40,49 Q34,56 26,48 Z" fill="'+R+'"/><polygon points="41,25 48,27 41,30" fill="#ef6c00"/><circle cx="36" cy="27" r="2" fill="#fff"/><path d="M23,56 L17,66 M28,57 L25,67 M33,57 L35,66" stroke="'+B+'" stroke-width="2.2" stroke-linecap="round"/>';
+    } else if(num===2) g+=stk(25,11,10,28,B)+stk(25,45,10,28,G);
+    else if(num===3) g+=stk(25,11,10,27,B)+stk(13,45,10,27,G)+stk(37,45,10,27,G);
+    else if(num===4) g+=stk(14,11,10,28,B)+stk(36,11,10,28,G)+stk(14,45,10,28,G)+stk(36,45,10,28,B);
+    else if(num===5) g+=stk(10,11,9,27,G)+stk(41,11,9,27,B)+stk(25.5,28,9,27,R)+stk(10,46,9,27,B)+stk(41,46,9,27,G);
+    else if(num===6){ new Array(11,25.5,40).forEach(function(x){g+=stk(x,11,9,28,G)+stk(x,45,9,28,B);}); }
+    else if(num===7){ g+=stk(25.5,7,9,21,R); new Array(11,25.5,40).forEach(function(x){g+=stk(x,31,9,22,x===25.5?B:G)+stk(x,56,9,22,x===25.5?B:G);}); }
+    else if(num===8){ g+=stk(10,10,8.5,27,G)+stk(41.5,10,8.5,27,G)+'<polygon points="21,14 29,26 24,29 17,17" fill="'+G+'"/><polygon points="39,14 31,26 36,29 43,17" fill="'+G+'"/>'+stk(10,47,8.5,27,R)+stk(41.5,47,8.5,27,R)+'<polygon points="24,52 17,65 21,68 29,55" fill="'+R+'"/><polygon points="36,52 43,65 39,68 31,55" fill="'+R+'"/>'; }
+    else if(num===9){ const ys=new Array(8,32,56); for(let r=0;r<3;r++) g+=stk(10,ys[r],9,21,R)+stk(25.5,ys[r],9,21,B)+stk(41,ys[r],9,21,G); }
+  } else if(suit==='flower'){
+    const fm={fl_spring:{z:'春',e:'Spring',c:'#2e7d32',i:'1',ic:'🌱'},fl_summer:{z:'夏',e:'Summer',c:'#c62828',i:'2',ic:'☀️'},fl_autumn:{z:'秋',e:'Autumn',c:'#ef6c00',i:'3',ic:'🍁'},fl_winter:{z:'冬',e:'Winter',c:'#1565c0',i:'4',ic:'❄️'},fl_plum:{z:'梅',e:'Plum',c:'#ad1457',i:'1',ic:'🌸'},fl_orchid:{z:'蘭',e:'Orchid',c:'#6a1b9a',i:'2',ic:'🌺'},fl_bamboo:{z:'竹',e:'Bamboo',c:'#1b5e20',i:'3',ic:'🎋'},fl_chrys:{z:'菊',e:'Chrys.',c:'#e65100',i:'4',ic:'🌼'}}[id];
+    g+='<rect x="5" y="5" width="50" height="74" rx="5" fill="none" stroke="'+fm.c+'" stroke-width="1.5" stroke-dasharray="3,2"/><text x="14" y="18" text-anchor="middle" font-size="12" font-weight="900" fill="'+fm.c+'">'+fm.i+'</text><text x="30" y="34" text-anchor="middle" font-size="22">'+fm.ic+'</text><text x="30" y="64" text-anchor="middle" font-size="27" font-weight="900" fill="'+fm.c+'">'+fm.z+'</text><text x="30" y="76" text-anchor="middle" font-size="8.5" font-weight="bold" fill="#555">'+fm.e+'</text>';
+  } else {
+    const hm={wind_e:['東','#1b2631','E'],wind_s:['南','#1b2631','S'],wind_w:['西','#1b2631','W'],wind_n:['北','#1b2631','N'],drg_z:['中','#d50000',''],drg_f:['發','#1b5e20','']};
+    if(id==='drg_b') g+='<rect x="11" y="12" width="38" height="60" rx="5" fill="none" stroke="#1565c0" stroke-width="3.2"/><rect x="16" y="17" width="28" height="50" rx="3" fill="none" stroke="#1565c0" stroke-width="1.3" stroke-dasharray="4,2"/>';
+    else{ const h=hm[id]; g+='<text x="30" y="56" text-anchor="middle" font-size="45" font-weight="900" fill="'+h[1]+'">'+h[0]+'</text>'+(h[2]?'<text x="50" y="14" text-anchor="middle" font-size="11" font-weight="bold" fill="#666">'+h[2]+'</text>':''); }
+  }
+  return g+'</svg>';
+}
+
+new Array({k:'wan',z:'万',e:'W'},{k:'tong',z:'筒',e:'D'},{k:'tiao',z:'条',e:'B'}).forEach(function(s,si){
+  for(let n=1;n<=9;n++){
+    const id=s.k+'_'+n;
+    TILE_DEFS.push({id:id,suit:s.k,num:n,copies:4,sortKey:si*20+n,lZh:NUM_ZH[n]+s.z,lEn:n+s.e,svg:buildSvg(s.k,n,id),vZh:NUM_ZH[n]+s.z,vEn:n+' '+(s.k==='wan'?'Characters':(s.k==='tong'?'Dots':'Bamboo'))});
+  }
+});
+new Array(
+  {id:'wind_e',sk:101,z:'东风',e:'East',vz:'东风',ve:'East Wind'},{id:'wind_s',sk:102,z:'南风',e:'South',vz:'南风',ve:'South Wind'},
+  {id:'wind_w',sk:103,z:'西风',e:'West',vz:'西风',ve:'West Wind'},{id:'wind_n',sk:104,z:'北风',e:'North',vz:'北风',ve:'North Wind'},
+  {id:'drg_z',sk:105,z:'红中',e:'Red',vz:'红中',ve:'Red Dragon'},{id:'drg_f',sk:106,z:'发财',e:'Green',vz:'发财',ve:'Green Dragon'},
+  {id:'drg_b',sk:107,z:'白板',e:'White',vz:'白板',ve:'White Dragon'}
+).forEach(function(h){ TILE_DEFS.push({id:h.id,suit:'honor',num:0,copies:4,sortKey:h.sk,lZh:h.z,lEn:h.e,svg:buildSvg('honor',0,h.id),vZh:h.vz,vEn:h.ve}); });
+new Array(
+  {id:'fl_spring',sk:201,z:'花·春',e:'Spring',vz:'补花，春',ve:'Flower Spring'},{id:'fl_summer',sk:202,z:'花·夏',e:'Summer',vz:'补花，夏',ve:'Flower Summer'},
+  {id:'fl_autumn',sk:203,z:'花·秋',e:'Autumn',vz:'补花，秋',ve:'Flower Autumn'},{id:'fl_winter',sk:204,z:'花·冬',e:'Winter',vz:'补花，冬',ve:'Flower Winter'},
+  {id:'fl_plum',sk:205,z:'花·梅',e:'Plum',vz:'补花，梅',ve:'Flower Plum'},{id:'fl_orchid',sk:206,z:'花·兰',e:'Orchid',vz:'补花，兰',ve:'Flower Orchid'},
+  {id:'fl_bamboo',sk:207,z:'花·竹',e:'Bamboo',vz:'补花，竹',ve:'Flower Bamboo'},{id:'fl_chrys',sk:208,z:'花·菊',e:'Chrys.',vz:'补花，菊',ve:'Flower Chrysanthemum'}
+).forEach(function(f){ TILE_DEFS.push({id:f.id,suit:'flower',num:0,copies:1,sortKey:f.sk,lZh:f.z,lEn:f.e,svg:buildSvg('flower',0,f.id),vZh:f.vz,vEn:f.ve}); });
+
+const TMAP={}; TILE_DEFS.forEach(function(t){TMAP[t.id]=t;});
+
+let mode='1p', wall=new Array(), hands=new Array(), melds=new Array(), flowers=new Array(), discards=new Array();
+let scores=new Array(0,0,0,0), turn=0, viewSeat=0, drawnTile=null, selIdx=-1, lastDisc=null, gameOver=false, aiTimer=null;
+let pendingActions=new Array(), claimQueue=new Array();
+
+function speak(zh,en){
+  if(!("speechSynthesis" in window)) return;
+  window.speechSynthesis.cancel();
+  const u1=new SpeechSynthesisUtterance(zh); u1.lang="zh-CN"; u1.rate=1.1;
+  const u2=new SpeechSynthesisUtterance(en); u2.lang="en-US"; u2.rate=1.05;
+  window.speechSynthesis.speak(u1); window.speechSynthesis.speak(u2);
+}
+function sortH(a){ a.sort(function(x,y){return TMAP[x].sortKey-TMAP[y].sortKey;}); }
+function isFl(id){ return TMAP[id] && TMAP[id].suit==='flower'; }
+function openSetup(){ document.getElementById('passOverlay').style.display='none'; document.getElementById('gameModal').style.display='flex'; }
+
+function drawPlayable(seat){
+  while(wall.length>0){
+    const t=wall.pop();
+    if(isFl(t)) flowers[seat].push(t);
+    else return t;
+  }
+  return null;
+}
+
+function startGame(m){
+  mode=m;
+  if(aiTimer) clearTimeout(aiTimer);
+  document.getElementById('gameModal').style.display='none';
+  document.getElementById('modalTiles').style.display='none';
+  document.getElementById('passOverlay').style.display='none';
+
+  wall=new Array();
+  TILE_DEFS.forEach(function(t){ for(let k=0;k<t.copies;k++) wall.push(t.id); });
+  for(let i=wall.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); const tmp=wall[i];wall[i]=wall[j];wall[j]=tmp; }
+
+  hands=new Array(new Array(),new Array(),new Array(),new Array());
+  melds=new Array(new Array(),new Array(),new Array(),new Array());
+  flowers=new Array(new Array(),new Array(),new Array(),new Array());
+  discards=new Array(); lastDisc=null; pendingActions=new Array(); claimQueue=new Array();
+  selIdx=-1; drawnTile=null; gameOver=false;
+
+  for(let p=0;p<4;p++){
+    while(hands[p].length<13 && wall.length>0){ const t=drawPlayable(p); if(t) hands[p].push(t); }
+    sortH(hands[p]);
+  }
+  turn=0; viewSeat=0;
+  if(mode==='4p'){
+    showPassScreen(0, 'draw', true);
+  } else {
+    beginSeatDraw(0, true);
+  }
+}
+
+function showPassScreen(seat, reason, isInit){
+  const ov=document.getElementById('passOverlay');
+  ov.dataset.seat=seat; ov.dataset.reason=reason; ov.dataset.init=isInit?'1':'0';
+  document.getElementById('passTitle').textContent="请将手机交给【"+SEAT_ZH[seat]+"】";
+  document.getElementById('passSub').innerHTML=(reason==='claim'?"有可鸣牌/胡牌机会！请本人接过手机操作<br>Claim/Win opportunity! Pass device to "+SEAT_EN[seat]:"轮到该家摸牌出牌，已隐藏手牌防偷看<br>Turn to draw & discard. Hand hidden to prevent peeking.");
+  document.getElementById('passConfirmBtn').textContent="我是【"+SEAT_ZH[seat]+"】，查看手牌 / Reveal";
+  ov.style.display='flex';
+}
+
+function revealPassSeat(){
+  const ov=document.getElementById('passOverlay');
+  const seat=parseInt(ov.dataset.seat,10);
+  const reason=ov.dataset.reason;
+  const isInit=ov.dataset.init==='1';
+  ov.style.display='none';
+  viewSeat=seat;
+  if(reason==='draw'){
+    turn=seat;
+    beginSeatDraw(seat, isInit);
+  } else {
+    renderAll();
+    document.getElementById('turnPrompt').textContent=SEAT_ZH[seat]+" 可鸣牌或点【过】/ Claim or Pass";
+  }
+}
+
+function canHu(handArr, extra){
+  let tiles=handArr.slice(); if(extra) tiles.push(extra);
+  if(tiles.length%3!==2) return false;
+  if(tiles.length===14){
+    let cnt={}; tiles.forEach(function(id){cnt[id]=(cnt[id]||0)+1;});
+    let pairs=0; Object.keys(cnt).forEach(function(k){ if(cnt[k]===2)pairs++; else if(cnt[k]===4)pairs+=2; });
+    if(pairs===7) return true;
+  }
+  let cnt={}; tiles.forEach(function(id){cnt[id]=(cnt[id]||0)+1;});
+  const uIds=Object.keys(cnt).sort(function(a,b){return TMAP[a].sortKey-TMAP[b].sortKey;});
+  function ok(rc, rem){
+    if(rem===0) return true;
+    let f=null; for(let i=0;i<uIds.length;i++){ if(rc[uIds[i]]>0){f=uIds[i];break;} }
+    if(!f) return true;
+    if(rc[f]>=3){ rc[f]-=3; if(ok(rc,rem-3)) return true; rc[f]+=3; }
+    const d=TMAP[f];
+    if(d.suit!=='honor'&&d.suit!=='flower'&&d.num<=7){
+      const i2=d.suit+'_'+(d.num+1), i3=d.suit+'_'+(d.num+2);
+      if((rc[i2]||0)>0&&(rc[i3]||0)>0){ rc[f]--;rc[i2]--;rc[i3]--; if(ok(rc,rem-3)) return true; rc[f]++;rc[i2]++;rc[i3]++; }
+    }
+    return false;
+  }
+  for(let i=0;i<uIds.length;i++){
+    const p=uIds[i];
+    if(cnt[p]>=2){ let cp=Object.assign({},cnt); cp[p]-=2; if(ok(cp,tiles.length-2)) return true; }
+  }
+  return false;
+}
+
+function beginSeatDraw(seat, isInit){
+  const prevFl=flowers[seat].length;
+  const tile=drawPlayable(seat);
+  if(!tile){ endDrawGame(); return; }
+  const gotFl=flowers[seat].length>prevFl;
+
+  viewSeat=seat; drawnTile=tile; selIdx=hands[seat].length; pendingActions=new Array();
+  if(canHu(hands[seat], tile)) pendingActions.push({type:'hu_zimo',seat:seat,label:'自摸胡牌! Win!',cls:'btn-hu'});
+  let allT=hands[seat].concat(new Array(tile)), cnt={};
+  allT.forEach(function(id){cnt[id]=(cnt[id]||0)+1;});
+  Object.keys(cnt).forEach(function(id){ if(cnt[id]===4) pendingActions.push({type:'angang',seat:seat,tileId:id,label:'暗杠 Kong ('+TMAP[id].lZh+')',cls:'btn-gang'}); });
+
+  renderAll();
+  if(gotFl && !isInit){
+    const lf=TMAP[flowers[seat][flowers[seat].length-1]];
+    speak(lf.vZh, lf.vEn);
+    document.getElementById('turnPrompt').textContent="🌸 "+SEAT_ZH[seat]+" 补花！请出牌 / Flower replaced! Discard";
+  } else {
+    document.getElementById('turnPrompt').textContent=SEAT_ZH[seat]+" 出牌（再点一次打出）/ Tap to discard";
+  }
+}
+
+function getFullHand(seat){
+  let a=hands[seat].slice();
+  if(drawnTile && turn===seat) a.push(drawnTile);
+  return a;
+}
+
+function onTileTap(idx){
+  if(gameOver || turn!==viewSeat) return;
+  if(mode==='1p' && turn!==0) return;
+  const full=getFullHand(viewSeat);
+  if(full.length%3!==2) return;
+
+  if(selIdx===idx){
+    const tid=full[idx];
+    full.splice(idx,1);
+    hands[viewSeat]=full; sortH(hands[viewSeat]);
+    drawnTile=null; selIdx=-1; pendingActions=new Array();
+    performDiscard(viewSeat, tid);
+  } else {
+    selIdx=idx;
+    renderAll();
+  }
+}
+
+function getClaimOptionsForSeat(seat, discarder, tileId){
+  let opts=new Array();
+  const tDef=TMAP[tileId];
+  if(canHu(hands[seat], tileId)) opts.push({type:'hu_dianpao',seat:seat,tileId:tileId,prio:3,label:'胡牌! Win!',cls:'btn-hu'});
+  const same=hands[seat].filter(function(id){return id===tileId;}).length;
+  if(same>=3) opts.push({type:'minggang',seat:seat,tileId:tileId,prio:2,label:'杠 Kong ('+tDef.lZh+')',cls:'btn-gang'});
+  if(same>=2) opts.push({type:'peng',seat:seat,tileId:tileId,prio:2,label:'碰 Pong ('+tDef.lZh+')',cls:'btn-peng'});
+  // Chow only allowed from immediate upper seat: (discarder + 1) % 4 === seat
+  if(((discarder+1)%4)===seat && tDef.suit!=='honor' && tDef.suit!=='flower'){
+    const s=tDef.suit, n=tDef.num;
+    const has=function(num){return hands[seat].indexOf(s+'_'+num)!==-1;};
+    if(n>=3&&has(n-2)&&has(n-1)) opts.push({type:'chi',seat:seat,prio:1,tiles:new Array(s+'_'+(n-2),s+'_'+(n-1),tileId),label:'吃 '+(n-2)+(n-1)+n+tDef.lEn.slice(-1),cls:'btn-chi'});
+    if(n>=2&&n<=8&&has(n-1)&&has(n+1)) opts.push({type:'chi',seat:seat,prio:1,tiles:new Array(s+'_'+(n-1),tileId,s+'_'+(n+1)),label:'吃 '+(n-1)+n+(n+1)+tDef.lEn.slice(-1),cls:'btn-chi'});
+    if(n<=7&&has(n+1)&&has(n+2)) opts.push({type:'chi',seat:seat,prio:1,tiles:new Array(tileId,s+'_'+(n+1),s+'_'+(n+2)),label:'吃 '+n+(n+1)+(n+2)+tDef.lEn.slice(-1),cls:'btn-chi'});
+  }
+  return opts;
+}
+
+function performDiscard(playerIdx, tileId){
+  discards.push({tileId:tileId,by:playerIdx});
+  lastDisc={tileId:tileId,by:playerIdx};
+  const tDef=TMAP[tileId];
+  document.getElementById('lastNote').textContent=SEAT_ZH[playerIdx]+" 打出 "+tDef.lZh+" ("+tDef.lEn+")";
+  speak(tDef.vZh, tDef.vEn);
+  renderAll();
+
+  if(mode==='1p'){
+    if(playerIdx===0){
+      for(let ai=1;ai<=3;ai++){ if(canHu(hands[ai],tileId)){ declareWin(ai,tileId,false); return; } }
+      advanceTurn(0); return;
+    }
+    const opts=getClaimOptionsForSeat(0, playerIdx, tileId);
+    if(opts.length>0){
+      opts.push({type:'skip',seat:0,label:'过 Pass',cls:'btn-skip'});
+      pendingActions=opts; viewSeat=0; renderAll();
+      document.getElementById('turnPrompt').textContent="可鸣牌！请选择操作 / Claim or Pass";
+    } else advanceTurn(playerIdx);
+    return;
+  }
+
+  // 4P Pass & Play: build priority queue of seats that can Hu (prio 3) > Pong/Kong (prio 2) > Chow (prio 1)
+  claimQueue=new Array();
+  for(let offset=1;offset<=3;offset++){
+    const s=(playerIdx+offset)%4;
+    const opts=getClaimOptionsForSeat(s, playerIdx, tileId);
+    if(opts.length>0){
+      const maxPrio=Math.max.apply(null, opts.map(function(o){return o.prio;}));
+      opts.push({type:'skip',seat:s,label:'过 Pass',cls:'btn-skip'});
+      claimQueue.push({seat:s,prio:maxPrio,opts:opts});
+    }
+  }
+  claimQueue.sort(function(a,b){return b.prio-a.prio;});
+  processNextClaimOrTurn();
+}
+
+function processNextClaimOrTurn(){
+  if(claimQueue.length>0){
+    const nextClaim=claimQueue.shift();
+    pendingActions=nextClaim.opts;
+    showPassScreen(nextClaim.seat, 'claim', false);
+  } else {
+    advanceTurn(lastDisc.by);
+  }
+}
+
+function triggerAction(idx){
+  const act=pendingActions[idx];
+  if(!act) return;
+  const s=act.seat;
+  pendingActions=new Array();
+
+  if(act.type==='skip'){
+    renderAll();
+    if(mode==='4p') processNextClaimOrTurn();
+    else advanceTurn(lastDisc.by);
+    return;
+  }
+  claimQueue=new Array(); // Claim succeeded, cancel lower priority claims
+
+  if(act.type==='hu_zimo'){ declareWin(s, drawnTile, true); return; }
+  if(act.type==='hu_dianpao'){ discards.pop(); declareWin(s, act.tileId, false); return; }
+
+  if(act.type==='angang'){
+    let full=getFullHand(s), rem=0;
+    hands[s]=full.filter(function(id){ if(id===act.tileId&&rem<4){rem++;return false;} return true; });
+    drawnTile=null; sortH(hands[s]);
+    melds[s].push({type:'gang',tiles:new Array(act.tileId,act.tileId,act.tileId,act.tileId)});
+    speak("暗杠","Concealed Kong");
+    beginSeatDraw(s, false); return;
+  }
+  if(act.type==='minggang'){
+    discards.pop(); let rem=0;
+    hands[s]=hands[s].filter(function(id){ if(id===act.tileId&&rem<3){rem++;return false;} return true; });
+    melds[s].push({type:'gang',tiles:new Array(act.tileId,act.tileId,act.tileId,act.tileId)});
+    turn=s; viewSeat=s; speak("杠","Kong");
+    beginSeatDraw(s, false); return;
+  }
+  if(act.type==='peng'){
+    discards.pop(); let rem=0;
+    hands[s]=hands[s].filter(function(id){ if(id===act.tileId&&rem<2){rem++;return false;} return true; });
+    melds[s].push({type:'peng',tiles:new Array(act.tileId,act.tileId,act.tileId)});
+    turn=s; viewSeat=s; drawnTile=null; selIdx=hands[s].length-1;
+    speak("碰","Pong"); renderAll();
+    document.getElementById('turnPrompt').textContent=SEAT_ZH[s]+" 碰牌成功！请打出一张 / Pong! Discard";
+    return;
+  }
+  if(act.type==='chi'){
+    discards.pop(); const cid=lastDisc.tileId;
+    act.tiles.forEach(function(tid){ if(tid===cid)return; const p=hands[s].indexOf(tid); if(p!==-1)hands[s].splice(p,1); });
+    melds[s].push({type:'chi',tiles:act.tiles});
+    turn=s; viewSeat=s; drawnTile=null; selIdx=hands[s].length-1;
+    speak("吃","Chow"); renderAll();
+    document.getElementById('turnPrompt').textContent=SEAT_ZH[s]+" 吃牌成功！请打出一张 / Chow! Discard";
+    return;
+  }
+}
+
+function advanceTurn(prev){
+  const next=(prev+1)%4;
+  turn=next;
+  if(mode==='4p'){
+    showPassScreen(next, 'draw', false);
+  } else {
+    viewSeat=0; renderAll();
+    if(next===0) beginSeatDraw(0, false);
+    else{
+      document.getElementById('turnPrompt').textContent=SEAT_ZH[next]+" 电脑思考中...";
+      aiTimer=setTimeout(function(){ runAI(next); }, 520);
+    }
+  }
+}
+
+function runAI(ai){
+  if(gameOver) return;
+  const tile=drawPlayable(ai);
+  if(!tile){ endDrawGame(); return; }
+  if(canHu(hands[ai],tile)){ declareWin(ai,tile,true); return; }
+  hands[ai].push(tile); sortH(hands[ai]);
+
+  let bestIdx=0, low=999;
+  for(let i=0;i<hands[ai].length;i++){
+    const id=hands[ai][i], d=TMAP[id]; let keep=0;
+    for(let j=0;j<hands[ai].length;j++){
+      if(i===j)continue; const o=TMAP[hands[ai][j]];
+      if(o.id===d.id) keep+=5;
+      else if(d.suit!=='honor'&&o.suit===d.suit){ const df=Math.abs(o.num-d.num); if(df===1)keep+=4; else if(df===2)keep+=2; }
+    }
+    if(d.suit==='honor') keep-=1;
+    if(keep<low){ low=keep; bestIdx=i; }
+  }
+  const out=hands[ai][bestIdx];
+  hands[ai].splice(bestIdx,1);
+  performDiscard(ai, out);
+}
+
+function declareWin(winSeat, winTile, isZimo){
+  gameOver=true; viewSeat=winSeat; renderAll();
+  const tZh=isZimo?'自摸胡牌！':'点炮胡牌！', tEn=isZimo?'Self-Drawn Win!':'Win on Discard!';
+  const flBonus=flowers[winSeat].length*2, pts=(isZimo?20:10)+flBonus;
+  scores[winSeat]+=pts;
+  speak("恭喜"+SEAT_ZH[winSeat]+tZh, SEAT_EN[winSeat]+"! "+tEn);
+
+  let fin=hands[winSeat].slice(); fin.push(winTile); sortH(fin);
+  let html='';
+  flowers[winSeat].forEach(function(fid){ html+='<div class="f-tile">'+TMAP[fid].svg+'</div>'; });
+  melds[winSeat].forEach(function(m){ m.tiles.forEach(function(tid){ html+='<div class="d-tile">'+TMAP[tid].svg+'</div>'; }); });
+  fin.forEach(function(tid){ html+='<div class="d-tile">'+TMAP[tid].svg+'</div>'; });
+
+  setTimeout(function(){
+    document.getElementById('modalTitle').innerHTML="🎉 "+SEAT_ZH[winSeat]+" "+tZh+"<br>"+SEAT_EN[winSeat]+" — "+tEn;
+    document.getElementById('modalSub').innerHTML="胡牌张 Winning Tile: <b>"+TMAP[winTile].lZh+" ("+TMAP[winTile].lEn+")</b> | 花牌奖励: <b>+"+flBonus+"分</b>";
+    const bx=document.getElementById('modalTiles'); bx.innerHTML=html; bx.style.display='flex';
+    document.getElementById('gameModal').style.display='flex';
+  }, 450);
+}
+
+function endDrawGame(){
+  gameOver=true; renderAll();
+  speak("牌墙摸完，本局流局","Wall empty. Draw game.");
+  document.getElementById('modalTitle').innerHTML="🤝 流局！Draw Game!";
+  document.getElementById('modalSub').innerHTML="144张牌墙已全部摸完，无人胡牌。<br>All 144 tiles drawn.";
+  document.getElementById('modalTiles').style.display='none';
+  document.getElementById('gameModal').style.display='flex';
+}
+
+function renderAll(){
+  document.getElementById('topTitle').textContent=(mode==='4p'?'🀄 四人麻将 4P':'🀄 144张麻将 1P');
+  document.getElementById('wallInfo').textContent="余牌 Wall: "+wall.length;
+  document.getElementById('scoreText').textContent=SEAT_ZH[viewSeat]+" 积分:"+scores[viewSeat]+" | 🌸"+flowers[viewSeat].length;
+
+  // Relative seats from viewSeat's perspective: Right=(+1), Top=(+2), Left=(+3)
+  const relMap=new Array({s:(viewSeat+1)%4,l:'lblRight',h:'handRight',cls:'tb-v'},{s:(viewSeat+2)%4,l:'lblTop',h:'handTop',cls:'tb-h'},{s:(viewSeat+3)%4,l:'lblLeft',h:'handLeft',cls:'tb-v'});
+  relMap.forEach(function(rm){
+    const lbl=document.getElementById(rm.l);
+    lbl.className=(turn===rm.s)?'opp-label active':'opp-label';
+    const fc=flowers[rm.s].length;
+    lbl.innerHTML=SEAT_ZH[rm.s]+(fc>0?' <span class="fl-badge">🌸'+fc+'</span>':'');
+    let h=''; for(let i=0;i<hands[rm.s].length;i++) h+='<div class="'+rm.cls+'"></div>';
+    document.getElementById(rm.h).innerHTML=h;
+  });
+
+  const rg=document.getElementById('riverGrid'); let rh='';
+  discards.forEach(function(it,i){ rh+='<div class="d-tile'+(i===discards.length-1?' latest':'')+'">'+TMAP[it.tileId].svg+'</div>'; });
+  rg.innerHTML=rh; rg.scrollTop=rg.scrollHeight;
+
+  let mh='';
+  melds[viewSeat].forEach(function(m){ mh+='<div class="meld-grp">'; m.tiles.forEach(function(tid){mh+='<div class="m-tile">'+TMAP[tid].svg+'</div>';}); mh+='</div>'; });
+  document.getElementById('viewMelds').innerHTML=mh;
+
+  let fh='';
+  flowers[viewSeat].forEach(function(fid){ fh+='<div class="f-tile">'+TMAP[fid].svg+'</div>'; });
+  document.getElementById('viewFlowers').innerHTML=fh;
+
+  let ah='';
+  pendingActions.forEach(function(a,i){ ah+='<button class="act-btn '+a.cls+'" onclick="triggerAction('+i+')">'+a.label+'</button>'; });
+  document.getElementById('actionBar').innerHTML=ah;
+
+  const full=getFullHand(viewSeat); let ph='';
+  full.forEach(function(tid,i){
+    const isSel=(i===selIdx), isGap=(drawnTile && turn===viewSeat && i===full.length-1);
+    ph+='<div class="h-tile'+(isSel?' selected':'')+(isGap?' drawn-gap':'')+'" onclick="onTileTap('+i+')">'+TMAP[tid].svg+'</div>';
+  });
+  document.getElementById('viewHand').innerHTML=ph;
+}
+
+openSetup();
+</script>
+</body>
+</html>

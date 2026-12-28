@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>五子棋 Gomoku</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none}
+body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue",sans-serif;background:#1a1714;color:#f5f0e6;height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+.top-bar{height:46px;background:#26211c;display:flex;align-items:center;justify-content:space-between;padding:0 12px;border-bottom:1px solid #3d342b;flex-shrink:0}
+.title-box{font-size:15px;font-weight:bold;color:#ffca28}
+.btn-group{display:flex;gap:6px}
+.btn-sm{padding:5px 10px;border-radius:8px;border:1px solid #574a3e;background:#362e26;color:#f5f0e6;font-size:12px;font-weight:bold;cursor:pointer}
+.btn-sm:active{background:#4a3f34}
+.btn-sm:disabled{opacity:0.4;cursor:not-allowed}
+
+.status-bar{height:38px;background:#211c18;display:flex;align-items:center;justify-content:space-between;padding:0 14px;border-bottom:1px solid #332b24;flex-shrink:0}
+.turn-indicator{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:bold}
+.stone-dot{width:13px;height:13px;border-radius:50%;border:1.5px solid #888;box-shadow:0 1px 2px rgba(0,0,0,0.6)}
+.score-box{font-size:11.5px;color:#d7ccc8;font-weight:bold}
+
+.board-wrap{flex:1;display:flex;align-items:center;justify-content:center;padding:8px;position:relative;overflow:hidden}
+.board-box{width:100%;max-width:440px;max-height:100%;aspect-ratio:1/1;background:#deb878;border:3px solid #5d4037;border-radius:10px;box-shadow:0 6px 22px rgba(0,0,0,0.75);position:relative}
+svg{width:100%;height:100%;display:block}
+
+.bottom-bar{background:#26211c;border-top:1px solid #3d342b;padding:8px 14px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-shrink:0}
+.msg-box{flex:1;font-size:12px;color:#d7ccc8;line-height:1.35}
+.btn-confirm{padding:8px 14px;border-radius:9px;border:none;background:#2e7d32;color:#fff;font-size:12px;font-weight:bold;cursor:pointer;white-space:nowrap;display:none}
+
+.modal{position:fixed;inset:0;background:rgba(0,0,0,0.9);z-index:50;display:flex;align-items:center;justify-content:center;padding:18px}
+.card{background:#26211c;border:2px solid #ffca28;border-radius:18px;padding:22px 18px;width:100%;max-width:360px;text-align:center}
+.card h2{font-size:20px;color:#ffca28;margin-bottom:8px;line-height:1.3}
+.card p{font-size:12.5px;color:#d7ccc8;margin-bottom:14px;line-height:1.45}
+.mode-btns{display:flex;flex-direction:column;gap:10px}
+.mode-btn{padding:12px;border-radius:12px;border:1.5px solid #574a3e;background:#362e26;color:#fff;font-size:13.5px;font-weight:bold;cursor:pointer;line-height:1.3}
+.mode-btn.hl{background:#2e7d32;border-color:#66bb6a}
+
+.opt-row{display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:14px;font-size:12.5px;color:#ffecb3}
+.opt-row input{width:16px;height:16px;accent-color:#ffca28}
+</style>
+</head>
+<body>
+
+<div class="top-bar">
+  <div class="title-box">⚫⚪ 五子棋 Gomoku</div>
+  <div class="btn-group">
+    <button class="btn-sm" id="undoBtn" onclick="undoMove()" disabled>悔棋 Undo</button>
+    <button class="btn-sm" onclick="openSetup()">新局 New</button>
+  </div>
+</div>
+
+<div class="status-bar">
+  <div class="turn-indicator">
+    <span class="stone-dot" id="turnDot" style="background:#111"></span>
+    <span id="turnText">黑棋先手 Black's Turn</span>
+  </div>
+  <div class="score-box" id="scoreBox">黑 Black 0 : 0 白 White</div>
+</div>
+
+<div class="board-wrap">
+  <div class="board-box">
+    <svg id="boardSvg" viewBox="0 0 450 450"></svg>
+  </div>
+</div>
+
+<div class="bottom-bar">
+  <div class="msg-box" id="msgBox">点击交叉点落子（支持预选防误触）<br>Tap an intersection to place a stone</div>
+  <button class="btn-confirm" id="confirmBtn" onclick="confirmPreview()">确认落子 Place</button>
+</div>
+
+<!-- Setup Modal -->
+<div class="modal" id="setupModal">
+  <div class="card">
+    <h2>五子棋<br>Gomoku (Five in a Row)</h2>
+    <p>标准 15×15 路棋盘，横、竖、斜任意方向率先连成 5 子即获胜！自带防误触两步确认模式，手机小屏绝不点偏。<br>Standard 15x15 board. First to connect 5 stones horizontally, vertically, or diagonally wins!</p>
+    <label class="opt-row">
+      <input type="checkbox" id="confirmToggle" checked>
+      <span>开启落子二次确认（防误触） / Tap-to-confirm</span>
+    </label>
+    <div class="mode-btns">
+      <button class="mode-btn hl" onclick="startGame('pvp')">双人对战（同屏轮流）<br><span style="font-size:11px;font-weight:normal;color:#e0e0e0">2 Players (Local Pass & Play)</span></button>
+      <button class="mode-btn" onclick="startGame('ai_easy')">人机对战 · 休闲难度（黑先 vs 电脑白）<br><span style="font-size:11px;font-weight:normal;color:#e0e0e0">1P vs AI · Casual (Black vs White AI)</span></button>
+      <button class="mode-btn" onclick="startGame('ai_hard')">人机对战 · 进阶难度（黑先 vs 电脑白）<br><span style="font-size:11px;font-weight:normal;color:#e0e0e0">1P vs AI · Challenging (Black vs White AI)</span></button>
+    </div>
+  </div>
+</div>
+
+<!-- Win Modal -->
+<div class="modal" id="winModal" style="display:none">
+  <div class="card">
+    <h2 id="winTitle">🏆 获胜！Victory!</h2>
+    <p id="winSub"></p>
+    <button class="mode-btn hl" style="width:100%" onclick="restartSameMode()">再来一局 Play Again</button>
+    <button class="mode-btn" style="width:100%;margin-top:8px" onclick="openSetup()">切换模式 Change Mode</button>
+  </div>
+</div>
+
+<script>
+const SIZE = 15;
+const MARGIN = 22;
+const STEP = 29; // 22*2 + 14*29 = 44 + 406 = 450
+
+let board = new Array();
+let gameMode = 'pvp'; // 'pvp' | 'ai_easy' | 'ai_hard'
+let useConfirm = true;
+let turn = 1; // 1 = Black, 2 = White
+let moveHistory = new Array();
+let previewPt = null;
+let winLine = new Array();
+let gameOver = false;
+let aiThinking = false;
+let scores = { black: 0, white: 0 };
+
+function openSetup(){
+  document.getElementById('winModal').style.display = 'none';
+  document.getElementById('setupModal').style.display = 'flex';
+}
+
+function startGame(mode){
+  gameMode = mode;
+  useConfirm = document.getElementById('confirmToggle').checked;
+  document.getElementById('setupModal').style.display = 'none';
+  restartSameMode();
+}
+
+function restartSameMode(){
+  document.getElementById('winModal').style.display = 'none';
+  board = new Array();
+  for(let r=0; r<SIZE; r++){
+    let row = new Array();
+    for(let c=0; c<SIZE; c++) row.push(0);
+    board.push(row);
+  }
+  turn = 1;
+  moveHistory = new Array();
+  previewPt = null;
+  winLine = new Array();
+  gameOver = false;
+  aiThinking = false;
+  document.getElementById('confirmBtn').style.display = 'none';
+
+  drawBoardBase();
+  renderStones();
+  updateStatus("黑棋先手，点击交叉点落子<br>Black moves first. Tap an intersection.");
+}
+
+function cx(c){ return MARGIN + c * STEP; }
+function cy(r){ return MARGIN + r * STEP; }
+
+function drawBoardBase(){
+  const svg = document.getElementById('boardSvg');
+  let html = '';
+
+  html += '<defs>';
+  html += '<radialGradient id="gradBlack" cx="35%" cy="30%" r="65%"><stop offset="0%" stop-color="#666"/><stop offset="40%" stop-color="#222"/><stop offset="100%" stop-color="#000"/></radialGradient>';
+  html += '<radialGradient id="gradWhite" cx="35%" cy="30%" r="65%"><stop offset="0%" stop-color="#fff"/><stop offset="70%" stop-color="#ececec"/><stop offset="100%" stop-color="#bdbdbd"/></radialGradient>';
+  html += '</defs>';
+
+  html += '<rect x="14" y="14" width="422" height="422" fill="none" stroke="#4e342e" stroke-width="2"/>';
+
+  for(let i=0; i<SIZE; i++){
+    html += '<line x1="' + cx(0) + '" y1="' + cy(i) + '" x2="' + cx(SIZE-1) + '" y2="' + cy(i) + '" stroke="#4e342e" stroke-width="' + (i===0||i===SIZE-1?'1.6':'1.1') + '"/>';
+    html += '<line x1="' + cx(i) + '" y1="' + cy(0) + '" x2="' + cx(i) + '" y2="' + cy(SIZE-1) + '" stroke="#4e342e" stroke-width="' + (i===0||i===SIZE-1?'1.6':'1.1') + '"/>';
+  }
+
+  // 5 star points (Tengen + 4 corners)
+  const stars = new Array(new Array(3,3), new Array(3,11), new Array(7,7), new Array(11,3), new Array(11,11));
+  stars.forEach(function(pt){
+    html += '<circle cx="' + cx(pt[1]) + '" cy="' + cy(pt[0]) + '" r="3.5" fill="#3e2723"/>';
+  });
+
+  html += '<g id="stonesLayer"></g>';
+  html += '<g id="hitLayer"></g>';
+  svg.innerHTML = html;
+}
+
+function renderStones(){
+  const sLayer = document.getElementById('stonesLayer');
+  const hLayer = document.getElementById('hitLayer');
+  if(!sLayer || !hLayer) return;
+
+  let sHtml = '';
+  let hHtml = '';
+
+  const lastMv = moveHistory.length > 0 ? moveHistory[moveHistory.length - 1] : null;
+
+  for(let r=0; r<SIZE; r++){
+    for(let c=0; c<SIZE; c++){
+      const x = cx(c), y = cy(r);
+      const val = board[r][c];
+      if(val === 1 || val === 2){
+        const fillUrl = (val === 1) ? 'url(#gradBlack)' : 'url(#gradWhite)';
+        const strokeCol = (val === 1) ? '#000' : '#9e9e9e';
+        sHtml += '<circle cx="' + x + '" cy="' + y + '" r="12.5" fill="' + fillUrl + '" stroke="' + strokeCol + '" stroke-width="0.8"/>';
+      }
+      // Invisible tap target for every intersection
+      hHtml += '<rect x="' + (x - STEP/2) + '" y="' + (y - STEP/2) + '" width="' + STEP + '" height="' + STEP + '" fill="transparent" onclick="onTap(' + r + ',' + c + ')" style="cursor:pointer"/>';
+    }
+  }
+
+  // Highlight last move
+  if(lastMv){
+    const lx = cx(lastMv.c), ly = cy(lastMv.r);
+    const markCol = (lastMv.side === 1) ? '#ff5252' : '#d32f2f';
+    sHtml += '<circle cx="' + lx + '" cy="' + ly + '" r="3.5" fill="' + markCol + '"/>';
+  }
+
+  // Highlight preview target
+  if(previewPt && !gameOver){
+    const px = cx(previewPt.c), py = cy(previewPt.r);
+    const pCol = (turn === 1) ? 'rgba(0,0,0,0.45)' : 'rgba(255,255,255,0.75)';
+    sHtml += '<circle cx="' + px + '" cy="' + py + '" r="12" fill="' + pCol + '" stroke="#00e676" stroke-width="2.2" stroke-dasharray="3,2"/>';
+    sHtml += '<line x1="' + (px-6) + '" y1="' + py + '" x2="' + (px+6) + '" y2="' + py + '" stroke="#00e676" stroke-width="1.8"/>';
+    sHtml += '<line x1="' + px + '" y1="' + (py-6) + '" x2="' + px + '" y2="' + (py+6) + '" stroke="#00e676" stroke-width="1.8"/>';
+  }
+
+  // Highlight winning 5-in-a-row line
+  if(winLine.length >= 5){
+    const first = winLine[0], last = winLine[winLine.length - 1];
+    sHtml += '<line x1="' + cx(first.c) + '" y1="' + cy(first.r) + '" x2="' + cx(last.c) + '" y2="' + cy(last.r) + '" stroke="#ff1744" stroke-width="4" stroke-linecap="round"/>';
+    winLine.forEach(function(pt){
+      sHtml += '<circle cx="' + cx(pt.c) + '" cy="' + cy(pt.r) + '" r="13.5" fill="none" stroke="#ff1744" stroke-width="2.2"/>';
+    });
+  }
+
+  sLayer.innerHTML = sHtml;
+  hLayer.innerHTML = hHtml;
+  document.getElementById('undoBtn').disabled = (moveHistory.length === 0 || gameOver || aiThinking);
+}
+
+function updateStatus(msg){
+  const dot = document.getElementById('turnDot');
+  const txt = document.getElementById('turnText');
+  if(turn === 1){
+    dot.style.background = '#111';
+    txt.textContent = "黑方回合 Black's Turn";
+  } else {
+    dot.style.background = '#fff';
+    txt.textContent = (gameMode !== 'pvp' ? "电脑思考中 AI Thinking..." : "白方回合 White's Turn");
+  }
+  document.getElementById('scoreBox').textContent = "黑 Black " + scores.black + " : " + scores.white + " 白 White";
+  if(msg !== undefined){
+    document.getElementById('msgBox').innerHTML = msg;
+  }
+}
+
+function speak(zh, en){
+  if(!("speechSynthesis" in window)) return;
+  window.speechSynthesis.cancel();
+  const u1 = new SpeechSynthesisUtterance(zh); u1.lang="zh-CN"; u1.rate=1.05;
+  const u2 = new SpeechSynthesisUtterance(en); u2.lang="en-US"; u2.rate=1.0;
+  window.speechSynthesis.speak(u1);
+  window.speechSynthesis.speak(u2);
+}
+
+function onTap(r, c){
+  if(gameOver || aiThinking) return;
+  if(gameMode !== 'pvp' && turn === 2) return;
+  if(board[r][c] !== 0) return;
+
+  if(useConfirm){
+    // Tapping the same preview point again confirms placement immediately!
+    if(previewPt && previewPt.r === r && previewPt.c === c){
+      confirmPreview();
+      return;
+    }
+    previewPt = { r:r, c:c };
+    document.getElementById('confirmBtn').style.display = 'inline-block';
+    renderStones();
+    updateStatus("已瞄准位置，再点一次该点或点右侧【确认落子】<br>Aimed! Tap again or press Place to confirm.");
+  } else {
+    placeStone(r, c);
+  }
+}
+
+function confirmPreview(){
+  if(!previewPt || gameOver || aiThinking) return;
+  const r = previewPt.r, c = previewPt.c;
+  previewPt = null;
+  document.getElementById('confirmBtn').style.display = 'none';
+  placeStone(r, c);
+}
+
+function checkFive(r, c, side){
+  const dirs = new Array(new Array(0,1), new Array(1,0), new Array(1,1), new Array(1,-1));
+  for(let d=0; d<dirs.length; d++){
+    const dr = dirs[d][0], dc = dirs[d][1];
+    let line = new Array({ r:r, c:c });
+
+    let nr = r + dr, nc = c + dc;
+    while(nr >= 0 && nr < SIZE && nc >= 0 && nc < SIZE && board[nr][nc] === side){
+      line.push({ r:nr, c:nc });
+      nr += dr; nc += dc;
+    }
+    nr = r - dr; nc = c - dc;
+    while(nr >= 0 && nr < SIZE && nc >= 0 && nc < SIZE && board[nr][nc] === side){
+      line.unshift({ r:nr, c:nc });
+      nr -= dr; nc -= dc;
+    }
+    if(line.length >= 5) return line;
+  }
+  return null;
+}
+
+function placeStone(r, c){
+  board[r][c] = turn;
+  moveHistory.push({ r:r, c:c, side:turn });
+  previewPt = null;
+  document.getElementById('confirmBtn').style.display = 'none';
+
+  const line = checkFive(r, c, turn);
+  if(line){
+    winLine = line;
+    gameOver = true;
+    renderStones();
+    const winZh = (turn === 1) ? '黑方' : '白方';
+    const winEn = (turn === 1) ? 'Black' : 'White';
+    if(turn === 1) scores.black++;
+    else scores.white++;
+    updateStatus("🏆 " + winZh + "五子连珠获胜！<br>" + winEn + " connects five and wins!");
+    speak("恭喜" + winZh + "五子连珠获胜", winEn + " wins with five in a row!");
+    setTimeout(function(){
+      document.getElementById('winTitle').textContent = "🏆 " + winZh + "获胜！" + winEn + " Wins!";
+      document.getElementById('winSub').innerHTML = winZh + "率先连成五子，赢得本局胜利！<br>" + winEn + " connected five stones in a row!";
+      document.getElementById('winModal').style.display = 'flex';
+    }, 650);
+    return;
+  }
+
+  if(moveHistory.length === SIZE * SIZE){
+    gameOver = true;
+    renderStones();
+    updateStatus("棋盘已满，双方平局！<br>Board full! Draw game!");
+    setTimeout(function(){
+      document.getElementById('winTitle').textContent = "🤝 平局！Draw!";
+      document.getElementById('winSub').innerHTML = "棋盘落满，双方势均力敌！<br>The board is full. It is a draw!";
+      document.getElementById('winModal').style.display = 'flex';
+    }, 500);
+    return;
+  }
+
+  turn = (turn === 1) ? 2 : 1;
+  renderStones();
+  const nextZh = (turn === 1) ? '黑方' : '白方';
+  const nextEn = (turn === 1) ? 'Black' : 'White';
+  updateStatus("第 " + moveHistory.length + " 手，轮到" + nextZh + "落子<br>Move #" + moveHistory.length + " — " + nextEn + "'s turn.");
+
+  if(gameMode !== 'pvp' && turn === 2 && !gameOver){
+    aiThinking = true;
+    renderStones();
+    setTimeout(runAIMove, 320);
+  }
+}
+
+function undoMove(){
+  if(moveHistory.length === 0 || gameOver || aiThinking) return;
+  previewPt = null;
+  document.getElementById('confirmBtn').style.display = 'none';
+
+  if(gameMode !== 'pvp' && moveHistory.length >= 2){
+    const m2 = moveHistory.pop();
+    board[m2.r][m2.c] = 0;
+  }
+  const m1 = moveHistory.pop();
+  board[m1.r][m1.c] = 0;
+  turn = m1.side;
+  renderStones();
+  updateStatus("已悔棋 / Move undone");
+}
+
+// Heuristic pattern evaluation for Gomoku AI
+function evalPointForSide(r, c, side){
+  const dirs = new Array(new Array(0,1), new Array(1,0), new Array(1,1), new Array(1,-1));
+  let total = 0;
+  for(let d=0; d<dirs.length; d++){
+    const dr = dirs[d][0], dc = dirs[d][1];
+    let count = 1;
+    let openEnds = 0;
+
+    let nr = r + dr, nc = c + dc;
+    while(nr >= 0 && nr < SIZE && nc >= 0 && nc < SIZE && board[nr][nc] === side){
+      count++; nr += dr; nc += dc;
+    }
+    if(nr >= 0 && nr < SIZE && nc >= 0 && nc < SIZE && board[nr][nc] === 0) openEnds++;
+
+    nr = r - dr; nc = c - dc;
+    while(nr >= 0 && nr < SIZE && nc >= 0 && nc < SIZE && board[nr][nc] === side){
+      count++; nr -= dr; nc -= dc;
+    }
+    if(nr >= 0 && nr < SIZE && nc >= 0 && nc < SIZE && board[nr][nc] === 0) openEnds++;
+
+    if(count >= 5) total += 100000;
+    else if(count === 4 && openEnds === 2) total += 15000;
+    else if(count === 4 && openEnds === 1) total += 2500;
+    else if(count === 3 && openEnds === 2) total += 2000;
+    else if(count === 3 && openEnds === 1) total += 300;
+    else if(count === 2 && openEnds === 2) total += 180;
+    else if(count === 2 && openEnds === 1) total += 30;
+    else if(count === 1 && openEnds === 2) total += 10;
+  }
+  return total;
+}
+
+function runAIMove(){
+  let candidates = new Array();
+  for(let r=0; r<SIZE; r++){
+    for(let c=0; c<SIZE; c++){
+      if(board[r][c] !== 0) continue;
+      // Consider empty points within 2 cells of existing stones
+      let near = false;
+      for(let dr=-2; dr<=2 && !near; dr++){
+        for(let dc=-2; dc<=2 && !near; dc++){
+          const nr = r+dr, nc = c+dc;
+          if(nr>=0 && nr<SIZE && nc>=0 && nc<SIZE && board[nr][nc] !== 0) near = true;
+        }
+      }
+      if(!near) continue;
+
+      const atkScore = evalPointForSide(r, c, 2);
+      const defScore = evalPointForSide(r, c, 1);
+      const centerBonus = (14 - (Math.abs(r-7) + Math.abs(c-7))) * 2;
+      let score = (gameMode === 'ai_hard')
+        ? (atkScore * 1.15 + defScore * 1.05 + centerBonus)
+        : (atkScore * 0.9 + defScore * 0.85 + centerBonus + Math.random() * 120);
+
+      candidates.push({ r:r, c:c, score:score });
+    }
+  }
+
+  if(candidates.length === 0){
+    candidates.push({ r:7, c:7, score:100 });
+  }
+
+  candidates.sort(function(a, b){ return b.score - a.score; });
+  const chosen = candidates[0];
+  aiThinking = false;
+  placeStone(chosen.r, chosen.c);
+}
+
+openSetup();
+</script>
+</body>
+</html>

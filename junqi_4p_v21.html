@@ -1,0 +1,1044 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
+<title>军棋 · 四国大战滑动盘</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none}
+html,body{width:100%;height:100%;background:#1e1610;color:#f5ebd6;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;overflow:hidden}
+#app{display:flex;flex-direction:column;width:100%;height:100%}
+#topBar{background:#2a1f16;border-bottom:1px solid #4a3726;padding:6px 8px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;flex-shrink:0;z-index:20}
+.tbtn{background:#3c2d20;border:1px solid #6b523b;color:#f7edd9;border-radius:10px;padding:7px 4px;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.tbtn:active{transform:scale(0.96);background:#4f3c2b}
+.dot{width:9px;height:9px;border-radius:50%;flex-shrink:0;display:inline-block}
+#legendBar{background:#231911;padding:3px 8px;font-size:11px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #3a2b1d;flex-shrink:0;color:#d6c4a5}
+.leg-items{display:flex;gap:8px;align-items:center}
+.leg-tag{display:inline-flex;align-items:center;gap:3px}
+.leg-box{width:10px;height:10px;border:1.5px dashed #fff;border-radius:2px}
+#boardViewport{flex:1;overflow:auto;position:relative;background:#19120c;-webkit-overflow-scrolling:touch}
+#boardCanvas{position:relative;width:952px;height:816px;background:#e4d5b7;margin:12px;border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,0.65);border:3px solid #7d6041}
+#svgLines{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none}
+#nodesLayer,#piecesLayer,#fxLayer{position:absolute;top:0;left:0;width:100%;height:100%}
+#fxLayer{pointer-events:none;z-index:15}
+.node{position:absolute;width:48px;height:36px;transform:translate(-50%,-50%);background:#f6edd9;border:2px solid #6c5338;border-radius:5px;display:flex;align-items:center;justify-content:center;font-size:9px;color:#8c7254;font-weight:700;z-index:2;cursor:pointer}
+.node.camp{width:46px;height:40px;border-radius:50%;background:#fffdf7;border:2.5px solid #597a53;color:#4f7349}
+.node.hq{border:2.5px solid #b83227;background:#fae6e4;color:#a32a20}
+.node.valid-move::after{content:'';position:absolute;width:14px;height:14px;border-radius:50%;background:#18b84b;box-shadow:0 0 8px #18b84b;top:50%;left:50%;transform:translate(-50%,-50%);animation:pulse 1s infinite;z-index:8}
+@keyframes pulse{0%,100%{transform:translate(-50%,-50%) scale(0.9);opacity:0.85}50%{transform:translate(-50%,-50%) scale(1.2);opacity:1}}
+.node.last-from-0,.node.last-to-0{box-shadow:0 0 0 2.5px #ff4d4f inset,0 0 8px #ff4d4f}
+.node.last-from-1,.node.last-to-1{box-shadow:0 0 0 2.5px #40a9ff inset,0 0 8px #40a9ff}
+.node.last-from-2,.node.last-to-2{box-shadow:0 0 0 2.5px #52c41a inset,0 0 8px #52c41a}
+.node.last-from-3,.node.last-to-3{box-shadow:0 0 0 2.5px #fadb14 inset,0 0 8px #fadb14}
+.piece{position:absolute;width:46px;height:34px;transform:translate(-50%,-50%);border-radius:6px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:800;box-shadow:0 3px 6px rgba(0,0,0,0.45);border:1.5px solid rgba(255,255,255,0.65);z-index:5;transition:top 0.14s linear,left 0.14s linear;cursor:pointer;line-height:1.05}
+.piece.rot-right{transform:translate(-50%,-50%) rotate(-90deg)}
+.piece.rot-left{transform:translate(-50%,-50%) rotate(90deg)}
+.piece .cn{font-size:12px;letter-spacing:0.5px}
+.piece .en{font-size:7.5px;opacity:0.92;font-weight:600}
+.p-0{background:linear-gradient(145deg,#d93829,#9e1c11);color:#fff}
+.p-1{background:linear-gradient(145deg,#2573d9,#134691);color:#fff}
+.p-2{background:linear-gradient(145deg,#269c4b,#14632d);color:#fff}
+.p-3{background:linear-gradient(145deg,#d99b16,#9c6b06);color:#fff}
+.piece.selected{box-shadow:0 0 0 3px #ffe600,0 0 14px #ffe600;z-index:10}
+.piece.valid-target{box-shadow:0 0 0 3px #ff2a2a,0 0 12px #ff2a2a;z-index:9}
+.trail-dot{position:absolute;width:12px;height:12px;border-radius:50%;background:radial-gradient(circle,#fff6a8,#f5b800);transform:translate(-50%,-50%);pointer-events:none;animation:fadeOut 0.85s forwards}
+.boom-fx{position:absolute;font-size:28px;transform:translate(-50%,-50%);pointer-events:none;animation:boomAnim 0.65s forwards;z-index:18}
+@keyframes fadeOut{0%{opacity:0.95;transform:translate(-50%,-50%) scale(1)}100%{opacity:0;transform:translate(-50%,-50%) scale(0.3)}}
+@keyframes boomAnim{0%{opacity:1;transform:translate(-50%,-50%) scale(0.5)}50%{opacity:1;transform:translate(-50%,-50%) scale(1.35)}100%{opacity:0;transform:translate(-50%,-50%) scale(1.1)}}
+#bottomBar{background:#2a1f16;border-top:1px solid #4a3726;padding:6px 8px;display:flex;gap:6px;flex-shrink:0;z-index:20}
+.bbtn{flex:1;background:#4a3625;border:1px solid #7c5e42;color:#fff;border-radius:10px;padding:8px 4px;font-size:12px;font-weight:700;cursor:pointer;text-align:center}
+.bbtn.primary{background:linear-gradient(135deg,#2e8b57,#1e663d);border-color:#52b788}
+.hidden{display:none!important}
+.modal-mask{position:fixed;inset:0;background:rgba(0,0,0,0.78);display:flex;align-items:center;justify-content:center;z-index:50;padding:12px}
+.modal-box{background:#2c2117;border:2px solid #8c6b48;border-radius:14px;width:100%;max-width:410px;padding:14px;color:#f7edd9;max-height:88vh;overflow-y:auto}
+.modal-title{font-size:16px;font-weight:800;text-align:center;margin-bottom:10px;color:#ffd97d}
+.mode-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+.mopt{padding:9px 6px;border-radius:10px;border:1.5px solid #6b523b;background:#3a2b1e;color:#e8d8bc;font-size:12px;font-weight:700;text-align:center;cursor:pointer}
+.mopt.active{border-color:#ffd166;background:#5c4228;color:#fff}
+.seat-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+.seat-card{background:#38291c;border:1.5px solid #664e38;border-radius:10px;padding:8px;display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:700}
+.seat-toggle{padding:4px 8px;border-radius:7px;background:#59412b;border:1px solid #8f6d4c;color:#fff;font-size:11px;cursor:pointer}
+.slot-row{display:flex;align-items:center;justify-content:space-between;background:#3a2b1d;border:1px solid #695038;border-radius:9px;padding:8px 10px;margin-bottom:7px;font-size:12px}
+.sbtn{padding:5px 9px;border-radius:7px;border:1px solid #8a6948;background:#543e2a;color:#fff;font-size:11px;font-weight:700;margin-left:4px;cursor:pointer}
+.dead-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-top:8px}
+.dead-item{background:#3b2c1e;border:1px solid #664e38;border-radius:7px;padding:6px 8px;font-size:12px;display:flex;justify-content:space-between}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="topBar">
+    <button class="tbtn" id="btnNew">🔄 新局 New</button>
+    <button class="tbtn" id="btnCenter">🎯 居中 Center</button>
+    <button class="tbtn" id="btnTurn"><span class="dot" id="turnDot" style="background:#e63946"></span><span id="turnTxt">红方布阵 Setup</span></button>
+    <button class="tbtn" id="btnReveal">🙈 对手暗牌</button>
+    <button class="tbtn" id="btnDead">💀 阵亡 <span id="deadCnt">0</span></button>
+    <button class="tbtn" id="btnSound">🔊 音效开</button>
+  </div>
+  <div id="legendBar">
+    <span id="statusHint">请点击己方棋子交换布阵</span>
+    <div class="leg-items">
+      <span class="leg-tag"><i class="leg-box" style="border-color:#ff4d4f"></i>红</span>
+      <span class="leg-tag"><i class="leg-box" style="border-color:#40a9ff"></i>蓝</span>
+      <span class="leg-tag"><i class="leg-box" style="border-color:#52c41a"></i>绿</span>
+      <span class="leg-tag"><i class="leg-box" style="border-color:#fadb14"></i>黄</span>
+    </div>
+  </div>
+  <div id="boardViewport">
+    <div id="boardCanvas">
+      <svg id="svgLines" viewBox="0 0 952 816"></svg>
+      <div id="nodesLayer"></div>
+      <div id="piecesLayer"></div>
+      <div id="fxLayer"></div>
+    </div>
+  </div>
+  <div id="bottomBar">
+    <button class="bbtn" id="btnSlots">📋 布阵存档 Slots</button>
+    <button class="bbtn" id="btnRand">🎲 随机合法布阵</button>
+    <button class="bbtn primary" id="btnStart">✔ 开战 Start</button>
+  </div>
+</div>
+
+<!-- Start Modal -->
+<div class="modal-mask" id="startModal">
+  <div class="modal-box">
+    <div class="modal-title">⚔️ 军棋 · 四国大战设置 Setup</div>
+    <div class="mode-row">
+      <div class="mopt active" id="optAlly">🤝 2对2结盟 Allied<br><span style="font-size:10px;opacity:0.8">红绿 vs 蓝黄</span></div>
+      <div class="mopt" id="optFFA">🔥 4人混战 FFA<br><span style="font-size:10px;opacity:0.8">各自为战</span></div>
+    </div>
+    <div id="allyViewRow" style="margin-bottom:10px">
+      <div class="mopt active" id="optAllyView" style="width:100%">👁 看队友明牌 View Ally Pieces</div>
+    </div>
+    <div class="seat-grid" id="seatGrid"></div>
+    <div id="seatWarn" style="color:#ff7875;font-size:11px;text-align:center;margin-bottom:8px;min-height:15px"></div>
+    <button class="bbtn primary" id="btnConfirmStart" style="width:100%;padding:10px;font-size:14px">进入布阵 Enter Setup</button>
+  </div>
+</div>
+
+<!-- Pass Device Modal -->
+<div class="modal-mask hidden" id="passModal">
+  <div class="modal-box" style="text-align:center">
+    <div class="modal-title" id="passTitle">请交接设备 Pass Device</div>
+    <p id="passDesc" style="font-size:13px;margin-bottom:14px;color:#e6d5b8">为防泄密，请将手机交给下一位玩家</p>
+    <button class="bbtn primary" id="btnPassOk" style="width:100%;padding:10px">✔ 我已接过设备 Ready</button>
+  </div>
+</div>
+
+<!-- Slots Modal -->
+<div class="modal-mask hidden" id="slotsModal">
+  <div class="modal-box">
+    <div class="modal-title" id="slotsTitle">📋 阵营专属布阵存档</div>
+    <div id="slotsList"></div>
+    <button class="bbtn" id="btnCloseSlots" style="width:100%;margin-top:8px">关闭 Close</button>
+  </div>
+</div>
+
+<!-- Dead Modal -->
+<div class="modal-mask hidden" id="deadModal">
+  <div class="modal-box">
+    <div class="modal-title" id="deadTitle">💀 我方阵亡清单 My Casualties</div>
+    <div class="dead-grid" id="deadList"></div>
+    <button class="bbtn" id="btnCloseDead" style="width:100%;margin-top:10px">关闭 Close</button>
+  </div>
+</div>
+
+<!-- Win Modal -->
+<div class="modal-mask hidden" id="winModal">
+  <div class="modal-box" style="text-align:center">
+    <div class="modal-title" id="winTitle" style="font-size:18px">🏆 对局结束 Victory</div>
+    <p id="winDesc" style="font-size:14px;margin-bottom:14px"></p>
+    <button class="bbtn primary" id="btnViewBoard" style="width:100%;padding:10px;font-size:13px">👁 关闭弹窗 · 查看全盘明牌 View Board</button>
+  </div>
+</div>
+
+<script>
+const FACTIONS = [
+  {id:0, cn:'红方', en:'Red', color:'#e63946', ally:2},
+  {id:1, cn:'蓝方', en:'Blue', color:'#3a86ff', ally:3},
+  {id:2, cn:'绿方', en:'Green', color:'#2ec4b6', ally:0},
+  {id:3, cn:'黄方', en:'Yellow', color:'#ffbe0b', ally:1}
+];
+
+const RANKS = [
+  {rank:9, cn:'司令', en:'Marshal', cnt:1},
+  {rank:8, cn:'军长', en:'General', cnt:1},
+  {rank:7, cn:'师长', en:'Maj.Gen', cnt:2},
+  {rank:6, cn:'旅长', en:'Brigadier', cnt:2},
+  {rank:5, cn:'团长', en:'Colonel', cnt:2},
+  {rank:4, cn:'营长', en:'Major', cnt:2},
+  {rank:3, cn:'连长', en:'Captain', cnt:3},
+  {rank:2, cn:'排长', en:'Lieut.', cnt:3},
+  {rank:1, cn:'工兵', en:'Sapper', cnt:3},
+  {rank:11, cn:'炸弹', en:'Bomb', cnt:2},
+  {rank:10, cn:'地雷', en:'Mine', cnt:3},
+  {rank:0, cn:'军旗', en:'Flag', cnt:1}
+];
+
+let gameMode = 'ally'; // 'ally' | 'ffa'
+let showAllyPieces = true;
+let seatTypes = ['human','ai','ai','ai'];
+let phase = 'menu'; // 'menu' | 'setup' | 'play' | 'over'
+let setupIdx = 0;
+let turn = 0;
+let revealAll = false;
+let soundOn = true;
+let selectedKey = null;
+let validTargets = new Map();
+let aliveFactions = [true,true,true,true];
+let deadRecords = [[],[],[],[]];
+let lastMoves = [null,null,null,null];
+let busy = false;
+
+const nodes = new Map();
+const pieces = new Map();
+const railAdj = new Map();
+const roadAdj = new Map();
+
+function keyOf(c,r){ return c+','+r; }
+function pxX(c){ return 56 + c * 52.5; }
+function pxY(r){ return 48 + r * 45; }
+
+function mapCoord(fac, lr, lc){
+  if(fac===0) return [6+lc, 11+lr];
+  if(fac===1) return [11+lr, 10-lc];
+  if(fac===2) return [10-lc, 5-lr];
+  return [5-lr, 6+lc];
+}
+
+function addEdge(map, a, b){
+  if(!nodes.has(a) || !nodes.has(b)) return;
+  if(!map.has(a)) map.set(a, new Set());
+  if(!map.has(b)) map.set(b, new Set());
+  map.get(a).add(b);
+  map.get(b).add(a);
+}
+
+function buildBoard(){
+  nodes.clear(); railAdj.clear(); roadAdj.clear();
+  for(let f=0;f<4;f++){
+    for(let lr=0;lr<6;lr++){
+      for(let lc=0;lc<5;lc++){
+        const [c,r] = mapCoord(f,lr,lc);
+        const k = keyOf(c,r);
+        const isCamp = (lr===1 && (lc===1||lc===3)) || (lr===2 && lc===2) || (lr===3 && (lc===1||lc===3));
+        const isHQ = (lr===5 && (lc===1||lc===3));
+        nodes.set(k, {c,r,key:k,owner:f,lr,lc,isCamp,isHQ});
+      }
+    }
+  }
+  // Central 3x3 ordinary stations: c in {6,8,10}, r in {6,8,10}
+  [6,8,10].forEach(c=>{
+    [6,8,10].forEach(r=>{
+      const k = keyOf(c,r);
+      nodes.set(k, {c,r,key:k,owner:-1,lr:-1,lc:-1,isCamp:false,isHQ:false});
+    });
+  });
+
+  // Standard intra-faction grid roads
+  for(let f=0;f<4;f++){
+    for(let lr=0;lr<6;lr++){
+      for(let lc=0;lc<5;lc++){
+        const k = keyOf(...mapCoord(f,lr,lc));
+        if(lc<4) addEdge(roadAdj, k, keyOf(...mapCoord(f,lr,lc+1)));
+        if(lr<5) addEdge(roadAdj, k, keyOf(...mapCoord(f,lr+1,lc)));
+      }
+    }
+    // Camp diagonals
+    const camps = [[1,1],[1,3],[2,2],[3,1],[3,3]];
+    camps.forEach(([cr,cc])=>{
+      const ck = keyOf(...mapCoord(f,cr,cc));
+      for(let dr=-1;dr<=1;dr++){
+        for(let dc=-1;dc<=1;dc++){
+          if(dr===0&&dc===0) continue;
+          const nr=cr+dr, nc=cc+dc;
+          if(nr>=0&&nr<6&&nc>=0&&nc<5){
+            addEdge(roadAdj, ck, keyOf(...mapCoord(f,nr,nc)));
+          }
+        }
+      }
+    });
+    // Faction railways: front row (lr=0), back rail row (lr=4), left col (lc=0, lr=0..4), right col (lc=4, lr=0..4)
+    for(let lc=0;lc<4;lc++){
+      addEdge(railAdj, keyOf(...mapCoord(f,0,lc)), keyOf(...mapCoord(f,0,lc+1)));
+      addEdge(railAdj, keyOf(...mapCoord(f,4,lc)), keyOf(...mapCoord(f,4,lc+1)));
+    }
+    for(let lr=0;lr<4;lr++){
+      addEdge(railAdj, keyOf(...mapCoord(f,lr,0)), keyOf(...mapCoord(f,lr+1,0)));
+      addEdge(railAdj, keyOf(...mapCoord(f,lr,4)), keyOf(...mapCoord(f,lr+1,4)));
+    }
+  }
+
+  // Exact central railways specified by user:
+  // (c8,r5)-(c8,r11), (c5,r8)-(c11,r8), (c5,r6)-(c11,r6), (c5,r10)-(c11,r10), (c6,r5)-(c6,r11), (c10,r5)-(c10,r11)
+  const railChains = [
+    [[8,5],[8,6],[8,8],[8,10],[8,11]],
+    [[5,8],[6,8],[8,8],[10,8],[11,8]],
+    [[5,6],[6,6],[8,6],[10,6],[11,6]],
+    [[5,10],[6,10],[8,10],[10,10],[11,10]],
+    [[6,5],[6,6],[6,8],[6,10],[6,11]],
+    [[10,5],[10,6],[10,8],[10,10],[10,11]]
+  ];
+  railChains.forEach(chain=>{
+    for(let i=0;i<chain.length-1;i++){
+      const a = keyOf(...chain[i]), b = keyOf(...chain[i+1]);
+      addEdge(roadAdj, a, b);
+      addEdge(railAdj, a, b);
+    }
+  });
+
+  // 4 corner diagonal railways connecting the 8 outer side boundary railways
+  const cornerDiags = [
+    [[6,11],[5,10]],
+    [[5,6],[6,5]],
+    [[10,5],[11,6]],
+    [[11,10],[10,11]]
+  ];
+  cornerDiags.forEach(([p1,p2])=>{
+    const a = keyOf(...p1), b = keyOf(...p2);
+    addEdge(roadAdj, a, b);
+    addEdge(railAdj, a, b);
+  });
+}
+
+// 4 continuous boundary arcs (each combines 2 outer side rails + 1 corner diagonal)
+const BOUNDARY_ARCS = [
+  [[6,15],[6,14],[6,13],[6,12],[6,11],[5,10],[4,10],[3,10],[2,10],[1,10]],
+  [[1,6],[2,6],[3,6],[4,6],[5,6],[6,5],[6,4],[6,3],[6,2],[6,1]],
+  [[10,1],[10,2],[10,3],[10,4],[10,5],[11,6],[12,6],[13,6],[14,6],[15,6]],
+  [[15,10],[14,10],[13,10],[12,10],[11,10],[10,11],[10,12],[10,13],[10,14],[10,15]]
+].map(arr=>arr.map(p=>keyOf(...p)));
+
+function drawBoardSVG(){
+  const svg = document.getElementById('svgLines');
+  let html = '';
+  const drawn = new Set();
+  roadAdj.forEach((nbrs, a)=>{
+    nbrs.forEach(b=>{
+      const edgeId = a<b ? a+'|'+b : b+'|'+a;
+      if(drawn.has(edgeId)) return;
+      drawn.add(edgeId);
+      const na = nodes.get(a), nb = nodes.get(b);
+      const x1 = pxX(na.c), y1 = pxY(na.r), x2 = pxX(nb.c), y2 = pxY(nb.r);
+      const isRail = railAdj.has(a) && railAdj.get(a).has(b);
+      if(isRail){
+        html += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#2b2118" stroke-width="5"/>`;
+        html += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#f7eedc" stroke-width="2.6" stroke-dasharray="6,5"/>`;
+      } else {
+        html += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#7c5f40" stroke-width="2"/>`;
+      }
+    });
+  });
+  svg.innerHTML = html;
+
+  const nl = document.getElementById('nodesLayer');
+  nl.innerHTML = '';
+  nodes.forEach(n=>{
+    const d = document.createElement('div');
+    d.className = 'node' + (n.isCamp?' camp':'') + (n.isHQ?' hq':'');
+    d.dataset.key = n.key;
+    d.style.left = pxX(n.c) + 'px';
+    d.style.top = pxY(n.r) + 'px';
+    if(n.isCamp) d.textContent = '行营';
+    else if(n.isHQ) d.textContent = '大本营';
+    d.onclick = ()=>onNodeClick(n.key);
+    nl.appendChild(d);
+  });
+}
+
+function isEnemy(f1, f2){
+  if(f1===f2) return false;
+  if(gameMode==='ally' && FACTIONS[f1].ally===f2) return false;
+  return true;
+}
+
+function canSeePiece(p){
+  if(phase==='over' || revealAll) return true;
+  if(phase==='setup') return p.owner === setupIdx;
+  const viewer = seatTypes[turn]==='human' ? turn : seatTypes.findIndex(t=>t==='human');
+  if(p.owner === viewer) return true;
+  if(gameMode==='ally' && showAllyPieces && FACTIONS[viewer].ally === p.owner) return true;
+  if(p.revealed) return true;
+  return false;
+}
+
+function renderPieces(){
+  const pl = document.getElementById('piecesLayer');
+  pl.innerHTML = '';
+  pieces.forEach((p, k)=>{
+    const n = nodes.get(k);
+    if(!n) return;
+    const el = document.createElement('div');
+    let cls = `piece p-${p.owner}`;
+    if(p.owner===1) cls += ' rot-right';
+    else if(p.owner===3) cls += ' rot-left';
+    if(selectedKey===k) cls += ' selected';
+    if(validTargets.has(k) && pieces.has(k)) cls += ' valid-target';
+    el.className = cls;
+    el.dataset.key = k;
+    el.style.left = pxX(n.c) + 'px';
+    el.style.top = pxY(n.r) + 'px';
+    if(canSeePiece(p)){
+      el.innerHTML = `<span class="cn">${p.cn}</span><span class="en">${p.en}</span>`;
+    } else {
+      el.innerHTML = `<span class="cn">?</span><span class="en">${FACTIONS[p.owner].cn}</span>`;
+    }
+    el.onclick = (e)=>{ e.stopPropagation(); onNodeClick(k); };
+    pl.appendChild(el);
+  });
+
+  document.querySelectorAll('.node').forEach(el=>{
+    const k = el.dataset.key;
+    el.classList.remove('valid-move','last-from-0','last-to-0','last-from-1','last-to-1','last-from-2','last-to-2','last-from-3','last-to-3');
+    if(validTargets.has(k) && !pieces.has(k)) el.classList.add('valid-move');
+    for(let f=0;f<4;f++){
+      if(lastMoves[f]){
+        if(lastMoves[f].from===k) el.classList.add(`last-from-${f}`);
+        if(lastMoves[f].to===k) el.classList.add(`last-to-${f}`);
+      }
+    }
+  });
+}
+
+function generateRandomSetup(fac){
+  const list = [];
+  RANKS.forEach(r=>{
+    for(let i=0;i<r.cnt;i++) list.push({owner:fac, rank:r.rank, cn:r.cn, en:r.en, revealed:false});
+  });
+  const slots = [];
+  nodes.forEach(n=>{
+    if(n.owner===fac && !n.isCamp) slots.push(n);
+  });
+  const flagSlot = slots.filter(n=>n.isHQ)[Math.floor(Math.random()*2)];
+  const flagIdx = list.findIndex(x=>x.rank===0);
+  const flagPiece = list.splice(flagIdx,1)[0];
+
+  let remSlots = slots.filter(n=>n.key!==flagSlot.key);
+  const mineSlots = remSlots.filter(n=>n.lr>=4);
+  shuffle(mineSlots);
+  const chosenMineKeys = new Set(mineSlots.slice(0,3).map(n=>n.key));
+  const mines = [];
+  for(let i=list.length-1;i>=0;i--){
+    if(list[i].rank===10) mines.push(list.splice(i,1)[0]);
+  }
+
+  remSlots = remSlots.filter(n=>!chosenMineKeys.has(n.key));
+  const nonFrontSlots = remSlots.filter(n=>n.lr>=1);
+  shuffle(nonFrontSlots);
+  const chosenBombKeys = new Set(nonFrontSlots.slice(0,2).map(n=>n.key));
+  const bombs = [];
+  for(let i=list.length-1;i>=0;i--){
+    if(list[i].rank===11) bombs.push(list.splice(i,1)[0]);
+  }
+
+  const restSlots = remSlots.filter(n=>!chosenBombKeys.has(n.key));
+  shuffle(restSlots);
+  shuffle(list);
+
+  // Clear old faction pieces
+  Array.from(pieces.keys()).forEach(k=>{
+    if(pieces.get(k).owner===fac) pieces.delete(k);
+  });
+  pieces.set(flagSlot.key, flagPiece);
+  Array.from(chosenMineKeys).forEach((k,i)=>pieces.set(k, mines[i]));
+  Array.from(chosenBombKeys).forEach((k,i)=>pieces.set(k, bombs[i]));
+  restSlots.forEach((n,i)=>pieces.set(n.key, list[i]));
+}
+
+function shuffle(arr){
+  for(let i=arr.length-1;i>0;i--){
+    const j = Math.floor(Math.random()*(i+1));
+    [arr[i],arr[j]] = [arr[j],arr[i]];
+  }
+}
+
+function isValidPlacement(fac, node, piece){
+  if(node.owner!==fac || node.isCamp) return false;
+  if(piece.rank===0 && !node.isHQ) return false;
+  if(node.isHQ && piece.rank!==0 && piece.rank!==10 && piece.rank!==11 && piece.rank>2) return true;
+  if(piece.rank===10 && node.lr<4) return false;
+  if(piece.rank===11 && node.lr===0) return false;
+  return true;
+}
+
+function getValidMoves(startKey){
+  const res = new Map();
+  const p = pieces.get(startKey);
+  if(!p || p.rank===0 || p.rank===10) return res;
+  const sn = nodes.get(startKey);
+  if(sn.isHQ) return res;
+
+  // 1. Adjacent 1-step road moves
+  if(roadAdj.has(startKey)){
+    roadAdj.get(startKey).forEach(nk=>{
+      const targetNode = nodes.get(nk);
+      const occ = pieces.get(nk);
+      if(!occ){
+        res.set(nk, [startKey, nk]);
+      } else if(isEnemy(p.owner, occ.owner) && !targetNode.isCamp){
+        res.set(nk, [startKey, nk]);
+      }
+    });
+  }
+
+  // 2. Railway moves
+  if(railAdj.has(startKey)){
+    if(p.rank===1){
+      // Sapper: BFS any connected railway
+      const vis = new Map([[startKey, [startKey]]]);
+      const q = [startKey];
+      while(q.length){
+        const cur = q.shift();
+        const path = vis.get(cur);
+        railAdj.get(cur).forEach(nxt=>{
+          if(vis.has(nxt)) return;
+          const occ = pieces.get(nxt);
+          const npath = [...path, nxt];
+          if(!occ){
+            vis.set(nxt, npath);
+            res.set(nxt, npath);
+            q.push(nxt);
+          } else if(isEnemy(p.owner, occ.owner) && !nodes.get(nxt).isCamp){
+            vis.set(nxt, npath);
+            res.set(nxt, npath);
+          }
+        });
+      }
+    } else {
+      // Marshal to Lieutenant + Bomb:
+      // A. Straight horizontal or vertical railway lines (stop at enemy or teammate)
+      const dirs = [[1,0],[-1,0],[0,1],[0,-1]];
+      dirs.forEach(([dc,dr])=>{
+        let curKey = startKey;
+        const path = [startKey];
+        while(true){
+          const cn = nodes.get(curKey);
+          let nextKey = null;
+          railAdj.get(curKey).forEach(nbr=>{
+            const nn = nodes.get(nbr);
+            if(Math.sign(nn.c - cn.c)===dc && Math.sign(nn.r - cn.r)===dr){
+              if(nn.c===cn.c || nn.r===cn.r) nextKey = nbr;
+            }
+          });
+          if(!nextKey) break;
+          path.push(nextKey);
+          const occ = pieces.get(nextKey);
+          if(!occ){
+            res.set(nextKey, [...path]);
+            curKey = nextKey;
+          } else {
+            if(isEnemy(p.owner, occ.owner) && !nodes.get(nextKey).isCamp){
+              res.set(nextKey, [...path]);
+            }
+            break;
+          }
+        }
+      });
+
+      // B. 4 corner boundary arcs (outer side rails + corner diagonal, strictly blocked by any piece)
+      BOUNDARY_ARCS.forEach(arc=>{
+        const idx = arc.indexOf(startKey);
+        if(idx===-1) return;
+        for(const step of [-1, 1]){
+          const path = [startKey];
+          for(let i=idx+step; i>=0 && i<arc.length; i+=step){
+            const nk = arc[i];
+            path.push(nk);
+            const occ = pieces.get(nk);
+            if(!occ){
+              res.set(nk, [...path]);
+            } else {
+              if(isEnemy(p.owner, occ.owner) && !nodes.get(nk).isCamp){
+                res.set(nk, [...path]);
+              }
+              break;
+            }
+          }
+        }
+      });
+    }
+  }
+  return res;
+}
+
+function resolveCombat(atk, def){
+  if(def.rank===0) return 'win';
+  if(atk.rank===11 || def.rank===11) return 'both';
+  if(def.rank===10) return atk.rank===1 ? 'win' : 'both';
+  if(atk.rank > def.rank) return 'win';
+  if(atk.rank < def.rank) return 'lose';
+  return 'both';
+}
+
+function spawnTrail(k){
+  const n = nodes.get(k);
+  if(!n) return;
+  const d = document.createElement('div');
+  d.className = 'trail-dot';
+  d.style.left = pxX(n.c)+'px';
+  d.style.top = pxY(n.r)+'px';
+  document.getElementById('fxLayer').appendChild(d);
+  setTimeout(()=>d.remove(), 850);
+}
+
+function spawnBoom(k){
+  const n = nodes.get(k);
+  if(!n) return;
+  const d = document.createElement('div');
+  d.className = 'boom-fx';
+  d.textContent = '💥';
+  d.style.left = pxX(n.c)+'px';
+  d.style.top = pxY(n.r)+'px';
+  document.getElementById('fxLayer').appendChild(d);
+  setTimeout(()=>d.remove(), 650);
+}
+
+function playBeep(freq, dur){
+  if(!soundOn) return;
+  try{
+    const ctx = new (window.AudioContext||window.webkitAudioContext)();
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.frequency.value = freq;
+    g.gain.setValueAtTime(0.08, ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime+dur);
+    o.connect(g); g.connect(ctx.destination);
+    o.start(); o.stop(ctx.currentTime+dur);
+  }catch(e){}
+}
+
+async function executeMove(fromKey, toKey, path){
+  busy = true;
+  selectedKey = null;
+  validTargets.clear();
+  const atk = pieces.get(fromKey);
+  const def = pieces.get(toKey);
+  const pieceEl = document.querySelector(`.piece[data-key="${fromKey}"]`);
+
+  for(let i=1; i<path.length; i++){
+    spawnTrail(path[i-1]);
+    const nn = nodes.get(path[i]);
+    if(pieceEl && nn){
+      pieceEl.style.left = pxX(nn.c)+'px';
+      pieceEl.style.top = pxY(nn.r)+'px';
+    }
+    playBeep(520, 0.05);
+    await new Promise(r=>setTimeout(r, 75));
+  }
+
+  lastMoves[atk.owner] = {from:fromKey, to:toKey};
+
+  if(!def){
+    pieces.delete(fromKey);
+    pieces.set(toKey, atk);
+  } else {
+    spawnBoom(toKey);
+    playBeep(180, 0.22);
+    const outcome = resolveCombat(atk, def);
+    pieces.delete(fromKey);
+    if(outcome==='win'){
+      recordDeath(def);
+      pieces.set(toKey, atk);
+      if(def.rank===0) eliminateFaction(def.owner);
+      else if(def.rank===9) revealFlag(def.owner);
+    } else if(outcome==='lose'){
+      recordDeath(atk);
+      if(atk.rank===9) revealFlag(atk.owner);
+    } else {
+      recordDeath(atk);
+      recordDeath(def);
+      pieces.delete(toKey);
+      if(atk.rank===9) revealFlag(atk.owner);
+      if(def.rank===9) revealFlag(def.owner);
+    }
+  }
+
+  renderPieces();
+  busy = false;
+  if(!checkVictory()) nextTurn();
+}
+
+function recordDeath(p){
+  deadRecords[p.owner].push({cn:p.cn, en:p.en});
+  updateTopStatus();
+}
+
+function revealFlag(fac){
+  pieces.forEach(p=>{
+    if(p.owner===fac && p.rank===0) p.revealed = true;
+  });
+}
+
+function eliminateFaction(fac){
+  aliveFactions[fac] = false;
+  Array.from(pieces.keys()).forEach(k=>{
+    if(pieces.get(k).owner===fac) pieces.delete(k);
+  });
+}
+
+function checkVictory(){
+  if(gameMode==='ally'){
+    const team0Alive = aliveFactions[0] || aliveFactions[2];
+    const team1Alive = aliveFactions[1] || aliveFactions[3];
+    if(!team0Alive || !team1Alive){
+      const winTxt = team0Alive ? '红方 & 绿方联军获胜！Red & Green Win!' : '蓝方 & 黄方联军获胜！Blue & Yellow Win!';
+      endGame(winTxt);
+      return true;
+    }
+  } else {
+    const alive = aliveFactions.map((v,i)=>v?i:-1).filter(i=>i>=0);
+    if(alive.length<=1){
+      const f = FACTIONS[alive[0]||0];
+      endGame(`${f.cn} (${f.en}) 独霸天下获胜！`);
+      return true;
+    }
+  }
+  return false;
+}
+
+function endGame(msg){
+  phase = 'over';
+  revealAll = true;
+  renderPieces();
+  updateTopStatus();
+  document.getElementById('winDesc').textContent = msg;
+  document.getElementById('winModal').classList.remove('hidden');
+}
+
+function hasAnyMove(fac){
+  for(const [k,p] of pieces.entries()){
+    if(p.owner===fac && getValidMoves(k).size>0) return true;
+  }
+  return false;
+}
+
+function nextTurn(){
+  for(let step=1; step<=4; step++){
+    const nxt = (turn + step) % 4;
+    if(!aliveFactions[nxt]) continue;
+    if(!hasAnyMove(nxt)){
+      eliminateFaction(nxt);
+      if(checkVictory()) return;
+      continue;
+    }
+    turn = nxt;
+    break;
+  }
+  selectedKey = null;
+  validTargets.clear();
+  updateTopStatus();
+
+  if(seatTypes[turn]==='human'){
+    const humanCount = seatTypes.filter((t,i)=>t==='human' && aliveFactions[i]).length;
+    if(humanCount > 1){
+      document.getElementById('passTitle').textContent = `请交给 ${FACTIONS[turn].cn} (${FACTIONS[turn].en})`;
+      document.getElementById('passModal').classList.remove('hidden');
+    } else {
+      centerOnFaction(turn);
+      renderPieces();
+    }
+  } else {
+    renderPieces();
+    setTimeout(runAITurn, 420);
+  }
+}
+
+function runAITurn(){
+  if(phase!=='play' || seatTypes[turn]!=='ai' || busy) return;
+  const candidates = [];
+  pieces.forEach((p,k)=>{
+    if(p.owner!==turn) return;
+    const moves = getValidMoves(k);
+    moves.forEach((path, toKey)=>{
+      let score = Math.random()*10;
+      const def = pieces.get(toKey);
+      if(def){
+        if(def.rank===0) score += 500;
+        else if(def.rank===10) score += (p.rank===1 ? 80 : -40);
+        else if(p.rank===11) score += (def.rank>=7 ? 60 : -15);
+        else if(p.rank > def.rank) score += 35 + def.rank*3;
+        else if(p.rank === def.rank) score += 10;
+        else score -= 35;
+      } else {
+        const tn = nodes.get(toKey);
+        if(tn.owner===-1) score += 12;
+      }
+      candidates.push({from:k, to:toKey, path, score});
+    });
+  });
+  if(!candidates.length){
+    eliminateFaction(turn);
+    if(!checkVictory()) nextTurn();
+    return;
+  }
+  candidates.sort((a,b)=>b.score-a.score);
+  const pick = candidates[0];
+  executeMove(pick.from, pick.to, pick.path);
+}
+
+function onNodeClick(k){
+  if(busy) return;
+  if(phase==='setup'){
+    const p = pieces.get(k);
+    if(!p || p.owner!==setupIdx) return;
+    if(!selectedKey){
+      selectedKey = k;
+      renderPieces();
+    } else if(selectedKey===k){
+      selectedKey = null;
+      renderPieces();
+    } else {
+      const p1 = pieces.get(selectedKey), p2 = pieces.get(k);
+      const n1 = nodes.get(selectedKey), n2 = nodes.get(k);
+      if(isValidPlacement(setupIdx, n1, p2) && isValidPlacement(setupIdx, n2, p1)){
+        pieces.set(selectedKey, p2);
+        pieces.set(k, p1);
+        playBeep(660, 0.06);
+      } else {
+        playBeep(200, 0.12);
+      }
+      selectedKey = null;
+      renderPieces();
+    }
+    return;
+  }
+
+  if(phase!=='play' || seatTypes[turn]!=='human') return;
+  if(validTargets.has(k) && selectedKey){
+    executeMove(selectedKey, k, validTargets.get(k));
+    return;
+  }
+  const p = pieces.get(k);
+  if(p && p.owner===turn){
+    selectedKey = (selectedKey===k) ? null : k;
+    validTargets = selectedKey ? getValidMoves(selectedKey) : new Map();
+    renderPieces();
+  } else {
+    selectedKey = null;
+    validTargets.clear();
+    renderPieces();
+  }
+}
+
+function centerOnFaction(fac){
+  const vp = document.getElementById('boardViewport');
+  const targets = [[476,816],[952,408],[476,0],[0,408]];
+  const [tx,ty] = targets[fac] || [476,408];
+  vp.scrollTo({
+    left: Math.max(0, tx - vp.clientWidth/2),
+    top: Math.max(0, ty - vp.clientHeight/2),
+    behavior: 'smooth'
+  });
+}
+
+function updateTopStatus(){
+  const curFac = phase==='setup' ? setupIdx : turn;
+  const f = FACTIONS[curFac];
+  document.getElementById('turnDot').style.background = f.color;
+  if(phase==='setup'){
+    document.getElementById('turnTxt').textContent = `${f.cn}布阵 Setup`;
+    document.getElementById('statusHint').textContent = `${f.cn} (${f.en}) 点击己方棋子可互换位置`;
+  } else if(phase==='play'){
+    document.getElementById('turnTxt').textContent = `${f.cn}回合 ${f.en}`;
+    document.getElementById('statusHint').textContent = seatTypes[turn]==='human' ? `轮到 ${f.cn} (${f.en}) 走棋` : `${f.cn} AI 思考中...`;
+  } else if(phase==='over'){
+    document.getElementById('turnTxt').textContent = '全盘明牌 Over';
+    document.getElementById('statusHint').textContent = '对局已结束，全盘明牌复盘中';
+  }
+  const viewer = seatTypes[turn]==='human' ? turn : Math.max(0, seatTypes.findIndex(t=>t==='human'));
+  document.getElementById('deadCnt').textContent = deadRecords[viewer].length;
+  document.getElementById('btnReveal').textContent = revealAll ? '👁 对手明牌' : '🙈 对手暗牌';
+}
+
+function renderSeatConfig(){
+  const grid = document.getElementById('seatGrid');
+  grid.innerHTML = '';
+  FACTIONS.forEach((f, idx)=>{
+    const card = document.createElement('div');
+    card.className = 'seat-card';
+    card.innerHTML = `<span><i class="dot" style="background:${f.color};margin-right:5px"></i>${f.cn} ${f.en}</span>`;
+    const btn = document.createElement('button');
+    btn.className = 'seat-toggle';
+    btn.textContent = seatTypes[idx]==='human' ? '👤 人类 Human' : '🤖 AI 电脑';
+    btn.onclick = ()=>{
+      seatTypes[idx] = seatTypes[idx]==='human' ? 'ai' : 'human';
+      renderSeatConfig();
+    };
+    card.appendChild(btn);
+    grid.appendChild(card);
+  });
+  const hasHuman = seatTypes.includes('human');
+  document.getElementById('seatWarn').textContent = hasHuman ? '' : '⚠️ 至少需要选择 1 位人类玩家';
+  document.getElementById('btnConfirmStart').disabled = !hasHuman;
+}
+
+function startSetupPhase(){
+  pieces.clear();
+  for(let f=0;f<4;f++) generateRandomSetup(f);
+  aliveFactions = [true,true,true,true];
+  deadRecords = [[],[],[],[]];
+  lastMoves = [null,null,null,null];
+  revealAll = false;
+  selectedKey = null;
+  validTargets.clear();
+  const firstHuman = seatTypes.findIndex(t=>t==='human');
+  setupIdx = firstHuman>=0 ? firstHuman : 0;
+  phase = 'setup';
+  document.getElementById('bottomBar').classList.remove('hidden');
+  updateTopStatus();
+  renderPieces();
+  setTimeout(()=>centerOnFaction(setupIdx), 80);
+}
+
+// Button bindings
+document.getElementById('optAlly').onclick = ()=>{
+  gameMode = 'ally';
+  document.getElementById('optAlly').classList.add('active');
+  document.getElementById('optFFA').classList.remove('active');
+  document.getElementById('allyViewRow').classList.remove('hidden');
+};
+document.getElementById('optFFA').onclick = ()=>{
+  gameMode = 'ffa';
+  document.getElementById('optFFA').classList.add('active');
+  document.getElementById('optAlly').classList.remove('active');
+  document.getElementById('allyViewRow').classList.add('hidden');
+};
+document.getElementById('optAllyView').onclick = ()=>{
+  showAllyPieces = !showAllyPieces;
+  const el = document.getElementById('optAllyView');
+  el.classList.toggle('active', showAllyPieces);
+  el.textContent = showAllyPieces ? '👁 看队友明牌 View Ally Pieces' : '🙈 不看队友明牌 Hide Ally Pieces';
+};
+document.getElementById('btnConfirmStart').onclick = ()=>{
+  if(!seatTypes.includes('human')) return;
+  document.getElementById('startModal').classList.add('hidden');
+  startSetupPhase();
+};
+document.getElementById('btnNew').onclick = ()=>{
+  document.getElementById('winModal').classList.add('hidden');
+  renderSeatConfig();
+  document.getElementById('startModal').classList.remove('hidden');
+};
+document.getElementById('btnCenter').onclick = ()=>{
+  centerOnFaction(phase==='setup' ? setupIdx : turn);
+};
+document.getElementById('btnReveal').onclick = ()=>{
+  revealAll = !revealAll;
+  updateTopStatus();
+  renderPieces();
+};
+document.getElementById('btnSound').onclick = ()=>{
+  soundOn = !soundOn;
+  document.getElementById('btnSound').textContent = soundOn ? '🔊 音效开' : '🔇 静音';
+};
+document.getElementById('btnRand').onclick = ()=>{
+  if(phase!=='setup') return;
+  generateRandomSetup(setupIdx);
+  selectedKey = null;
+  renderPieces();
+};
+document.getElementById('btnStart').onclick = ()=>{
+  if(phase!=='setup') return;
+  let nextHuman = -1;
+  for(let i=setupIdx+1; i<4; i++){
+    if(seatTypes[i]==='human'){ nextHuman = i; break; }
+  }
+  if(nextHuman !== -1){
+    setupIdx = nextHuman;
+    selectedKey = null;
+    updateTopStatus();
+    renderPieces();
+    document.getElementById('passTitle').textContent = `请交给 ${FACTIONS[setupIdx].cn} 布阵`;
+    document.getElementById('passModal').classList.remove('hidden');
+  } else {
+    phase = 'play';
+    document.getElementById('bottomBar').classList.add('hidden');
+    turn = seatTypes.findIndex(t=>t==='human');
+    if(turn<0) turn = 0;
+    selectedKey = null;
+    validTargets.clear();
+    updateTopStatus();
+    renderPieces();
+    centerOnFaction(turn);
+  }
+};
+document.getElementById('btnPassOk').onclick = ()=>{
+  document.getElementById('passModal').classList.add('hidden');
+  const targetFac = phase==='setup' ? setupIdx : turn;
+  centerOnFaction(targetFac);
+  renderPieces();
+};
+document.getElementById('btnSlots').onclick = ()=>{
+  if(phase!=='setup') return;
+  const f = FACTIONS[setupIdx];
+  document.getElementById('slotsTitle').textContent = `📋 ${f.cn} (${f.en}) 专属布阵存档`;
+  const list = document.getElementById('slotsList');
+  list.innerHTML = '';
+  for(let s=1; s<=3; s++){
+    const skey = `junqi4p_slot_f${setupIdx}_s${s}`;
+    const saved = localStorage.getItem(skey);
+    const row = document.createElement('div');
+    row.className = 'slot-row';
+    row.innerHTML = `<span>槽位 Slot ${s}：${saved ? '已保存 Saved' : '空 Empty'}</span>`;
+    const btns = document.createElement('div');
+    const bSave = document.createElement('button');
+    bSave.className = 'sbtn'; bSave.textContent = '保存 Save';
+    bSave.onclick = ()=>{
+      const data = [];
+      nodes.forEach(n=>{
+        if(n.owner===setupIdx && pieces.has(n.key)){
+          const p = pieces.get(n.key);
+          data.push({lr:n.lr, lc:n.lc, rank:p.rank, cn:p.cn, en:p.en});
+        }
+      });
+      localStorage.setItem(skey, JSON.stringify(data));
+      document.getElementById('btnSlots').click();
+    };
+    const bLoad = document.createElement('button');
+    bLoad.className = 'sbtn'; bLoad.textContent = '载入 Load';
+    bLoad.onclick = ()=>{
+      if(!saved) return;
+      const arr = JSON.parse(saved);
+      Array.from(pieces.keys()).forEach(k=>{ if(pieces.get(k).owner===setupIdx) pieces.delete(k); });
+      arr.forEach(item=>{
+        const k = keyOf(...mapCoord(setupIdx, item.lr, item.lc));
+        pieces.set(k, {owner:setupIdx, rank:item.rank, cn:item.cn, en:item.en, revealed:false});
+      });
+      selectedKey = null;
+      renderPieces();
+      document.getElementById('slotsModal').classList.add('hidden');
+    };
+    btns.appendChild(bSave); btns.appendChild(bLoad);
+    row.appendChild(btns);
+    list.appendChild(row);
+  }
+  document.getElementById('slotsModal').classList.remove('hidden');
+};
+document.getElementById('btnCloseSlots').onclick = ()=>document.getElementById('slotsModal').classList.add('hidden');
+document.getElementById('btnDead').onclick = ()=>{
+  const viewer = phase==='setup' ? setupIdx : (seatTypes[turn]==='human' ? turn : Math.max(0, seatTypes.findIndex(t=>t==='human')));
+  const f = FACTIONS[viewer];
+  document.getElementById('deadTitle').textContent = `💀 ${f.cn} (${f.en}) 阵亡清单`;
+  const dl = document.getElementById('deadList');
+  dl.innerHTML = '';
+  const recs = deadRecords[viewer];
+  if(!recs.length){
+    dl.innerHTML = '<div style="grid-column:1/-1;text-align:center;color:#bfa988;padding:12px">暂无阵亡 No Casualties</div>';
+  } else {
+    recs.forEach(r=>{
+      const item = document.createElement('div');
+      item.className = 'dead-item';
+      item.innerHTML = `<b>${r.cn}</b><span>${r.en}</span>`;
+      dl.appendChild(item);
+    });
+  }
+  document.getElementById('deadModal').classList.remove('hidden');
+};
+document.getElementById('btnCloseDead').onclick = ()=>document.getElementById('deadModal').classList.add('hidden');
+document.getElementById('btnViewBoard').onclick = ()=>document.getElementById('winModal').classList.add('hidden');
+
+buildBoard();
+drawBoardSVG();
+renderSeatConfig();
+</script>
+</body>
+</html>

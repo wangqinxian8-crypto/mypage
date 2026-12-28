@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>中国象棋 Chinese Chess</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none}
+body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue",sans-serif;background:#1a1613;color:#f5f0e6;height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+.top-bar{height:46px;background:#26201b;display:flex;align-items:center;justify-content:space-between;padding:0 12px;border-bottom:1px solid #3e342c;flex-shrink:0}
+.title-box{font-size:15px;font-weight:bold;color:#ffca28}
+.btn-group{display:flex;gap:6px}
+.btn-sm{padding:5px 10px;border-radius:8px;border:1px solid #5c4d41;background:#362d26;color:#f5f0e6;font-size:12px;font-weight:bold;cursor:pointer}
+.btn-sm:active{background:#4a3e35}
+.btn-sm:disabled{opacity:0.4;cursor:not-allowed}
+
+.status-bar{height:36px;background:#211b17;display:flex;align-items:center;justify-content:space-between;padding:0 14px;border-bottom:1px solid #332a23;flex-shrink:0}
+.turn-indicator{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:bold}
+.dot{width:11px;height:11px;border-radius:50%;border:1.5px solid #fff}
+.check-badge{background:#c62828;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:bold;display:none;animation:pulse 0.8s infinite}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+
+/* Captured pieces trays above and below the board */
+.captured-tray{min-height:32px;background:#1e1915;padding:4px 10px;display:flex;align-items:center;gap:4px;flex-wrap:wrap;flex-shrink:0;border-bottom:1px solid #2e261f}
+.captured-tray.bottom-tray{border-bottom:none;border-top:1px solid #2e261f}
+.tray-label{font-size:10px;color:#a1887f;font-weight:bold;margin-right:4px;white-space:nowrap}
+.mini-piece{width:22px;height:22px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;box-shadow:0 1px 2px rgba(0,0,0,0.5)}
+.mini-red{background:#fff8f0;color:#c62828;border:1.5px solid #c62828}
+.mini-black{background:#f4f6f8;color:#1c242b;border:1.5px solid #1c242b}
+
+.board-wrap{flex:1;display:flex;align-items:center;justify-content:center;padding:4px 8px;position:relative;overflow:hidden}
+.board-box{width:100%;max-width:410px;max-height:100%;aspect-ratio:9/10;background:#e6c38c;border:3px solid #5d4037;border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,0.7);position:relative}
+svg{width:100%;height:100%;display:block}
+
+.bottom-bar{background:#26201b;border-top:1px solid #3e342c;padding:8px 14px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-shrink:0}
+.msg-box{flex:1;font-size:12px;color:#d7ccc8;line-height:1.3}
+
+.modal{position:fixed;inset:0;background:rgba(0,0,0,0.88);z-index:50;display:flex;align-items:center;justify-content:center;padding:20px}
+.card{background:#26201b;border:2px solid #ffca28;border-radius:18px;padding:22px 18px;width:100%;max-width:360px;text-align:center}
+.card h2{font-size:21px;color:#ffca28;margin-bottom:8px}
+.card p{font-size:13px;color:#d7ccc8;margin-bottom:16px;line-height:1.45}
+.mode-btns{display:flex;flex-direction:column;gap:10px}
+.mode-btn{padding:13px;border-radius:12px;border:1.5px solid #5c4d41;background:#362d26;color:#fff;font-size:14px;font-weight:bold;cursor:pointer;line-height:1.3}
+.mode-btn:active{background:#4a3e35;border-color:#ffca28}
+.mode-btn.highlight{background:#2e7d32;border-color:#66bb6a}
+</style>
+</head>
+<body>
+
+<div class="top-bar">
+  <div class="title-box">♟️ 中国象棋 Xiangqi</div>
+  <div class="btn-group">
+    <button class="btn-sm" id="undoBtn" onclick="undoMove()" disabled>悔棋 Undo</button>
+    <button class="btn-sm" onclick="openSetup()">新局 New</button>
+  </div>
+</div>
+
+<div class="status-bar">
+  <div class="turn-indicator">
+    <span class="dot" id="turnDot" style="background:#d32f2f"></span>
+    <span id="turnText">红方走棋 Red's Turn</span>
+  </div>
+  <div class="check-badge" id="checkBadge">⚠️ 将军! CHECK!</div>
+</div>
+
+<div class="captured-tray" id="blackCapturedTray">
+  <span class="tray-label">黑方战果 Black:</span>
+</div>
+
+<div class="board-wrap">
+  <div class="board-box">
+    <svg id="boardSvg" viewBox="0 0 450 500"></svg>
+  </div>
+</div>
+
+<div class="captured-tray bottom-tray" id="redCapturedTray">
+  <span class="tray-label">红方战果 Red:</span>
+</div>
+
+<div class="bottom-bar">
+  <div class="msg-box" id="msgBox">点击红方棋子开始对弈<br>Tap a Red piece to start</div>
+</div>
+
+<div class="modal" id="setupModal">
+  <div class="card">
+    <h2>中国象棋<br>Chinese Chess (Xiangqi)</h2>
+    <p>完整标准规则：马别腿、象塞眼、炮隔山打、将帅不照面、自动检测将军与绝杀。<br>Full rules: Horse block, Elephant eye, Cannon screen, Flying General, Check & Checkmate detection.</p>
+    <div class="mode-btns">
+      <button class="mode-btn highlight" onclick="startGame('pvp')">双人对战（同屏轮流）<br><span style="font-size:11px;font-weight:normal;color:#e0e0e0">2 Players (Local Pass & Play)</span></button>
+      <button class="mode-btn" onclick="startGame('ai')">人机对战（红方 vs 电脑黑方）<br><span style="font-size:11px;font-weight:normal;color:#e0e0e0">1 Player vs AI (Red vs Black AI)</span></button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="winModal" style="display:none">
+  <div class="card">
+    <h2 id="winTitle">🏆 获胜！Victory!</h2>
+    <p id="winSub"></p>
+    <button class="mode-btn highlight" style="width:100%" onclick="openSetup()">再来一局 Play Again</button>
+  </div>
+</div>
+
+<script>
+const ROWS = 10, COLS = 9;
+const MARGIN = 25, STEP = 50;
+
+const PIECE_INFO = {
+  r_k: { side:'red',   type:'k', zh:'帅', en:'General', val:10000 },
+  r_a: { side:'red',   type:'a', zh:'仕', en:'Advisor', val:20 },
+  r_b: { side:'red',   type:'b', zh:'相', en:'Elephant',val:20 },
+  r_n: { side:'red',   type:'n', zh:'马', en:'Horse',   val:45 },
+  r_r: { side:'red',   type:'r', zh:'车', en:'Chariot', val:90 },
+  r_c: { side:'red',   type:'c', zh:'炮', en:'Cannon',  val:50 },
+  r_p: { side:'red',   type:'p', zh:'兵', en:'Soldier', val:10 },
+  b_k: { side:'black', type:'k', zh:'将', en:'General', val:10000 },
+  b_a: { side:'black', type:'a', zh:'士', en:'Advisor', val:20 },
+  b_b: { side:'black', type:'b', zh:'象', en:'Elephant',val:20 },
+  b_n: { side:'black', type:'n', zh:'馬', en:'Horse',   val:45 },
+  b_r: { side:'black', type:'r', zh:'車', en:'Chariot', val:90 },
+  b_c: { side:'black', type:'c', zh:'炮', en:'Cannon',  val:50 },
+  b_p: { side:'black', type:'p', zh:'卒', en:'Soldier', val:10 }
+};
+
+const INITIAL_BOARD = new Array(
+  new Array('b_r','b_n','b_b','b_a','b_k','b_a','b_b','b_n','b_r'),
+  new Array(null, null, null, null, null, null, null, null, null),
+  new Array(null, 'b_c',null, null, null, null, null, 'b_c',null),
+  new Array('b_p',null, 'b_p',null, 'b_p',null, 'b_p',null, 'b_p'),
+  new Array(null, null, null, null, null, null, null, null, null),
+  new Array(null, null, null, null, null, null, null, null, null),
+  new Array('r_p',null, 'r_p',null, 'r_p',null, 'r_p',null, 'r_p'),
+  new Array(null, 'r_c',null, null, null, null, null, 'r_c',null),
+  new Array(null, null, null, null, null, null, null, null, null),
+  new Array('r_r','r_n','r_b','r_a','r_k','r_a','r_b','r_n','r_r')
+);
+
+let board = new Array();
+let gameMode = 'pvp';
+let turn = 'red';
+let selected = null;
+let legalTargets = new Array();
+let historyStack = new Array();
+let capturedByRed = new Array();
+let capturedByBlack = new Array();
+let lastMove = null;
+let gameOver = false;
+let aiThinking = false;
+
+function openSetup(){
+  document.getElementById('winModal').style.display = 'none';
+  document.getElementById('checkBadge').style.display = 'none';
+  document.getElementById('setupModal').style.display = 'flex';
+}
+
+function cloneBoard(b){
+  return b.map(function(row){ return row.slice(); });
+}
+
+function startGame(mode){
+  gameMode = mode;
+  document.getElementById('setupModal').style.display = 'none';
+  document.getElementById('winModal').style.display = 'none';
+  document.getElementById('checkBadge').style.display = 'none';
+
+  board = cloneBoard(INITIAL_BOARD);
+  turn = 'red';
+  selected = null;
+  legalTargets = new Array();
+  historyStack = new Array();
+  capturedByRed = new Array();
+  capturedByBlack = new Array();
+  lastMove = null;
+  gameOver = false;
+  aiThinking = false;
+
+  drawBoardBase();
+  renderPieces();
+  renderCapturedTrays();
+  updateStatus("点击红方棋子开始对弈<br>Tap a Red piece to start");
+}
+
+function cx(c){ return MARGIN + c * STEP; }
+function cy(r){ return MARGIN + r * STEP; }
+
+function drawBoardBase(){
+  const svg = document.getElementById('boardSvg');
+  let html = '';
+
+  html += '<rect x="19" y="19" width="412" height="462" fill="none" stroke="#4e342e" stroke-width="2.5"/>';
+
+  for(let r=0; r<ROWS; r++){
+    html += '<line x1="' + cx(0) + '" y1="' + cy(r) + '" x2="' + cx(8) + '" y2="' + cy(r) + '" stroke="#4e342e" stroke-width="1.3"/>';
+  }
+
+  for(let c=0; c<COLS; c++){
+    if(c === 0 || c === 8){
+      html += '<line x1="' + cx(c) + '" y1="' + cy(0) + '" x2="' + cx(c) + '" y2="' + cy(9) + '" stroke="#4e342e" stroke-width="1.3"/>';
+    } else {
+      html += '<line x1="' + cx(c) + '" y1="' + cy(0) + '" x2="' + cx(c) + '" y2="' + cy(4) + '" stroke="#4e342e" stroke-width="1.3"/>';
+      html += '<line x1="' + cx(c) + '" y1="' + cy(5) + '" x2="' + cx(c) + '" y2="' + cy(9) + '" stroke="#4e342e" stroke-width="1.3"/>';
+    }
+  }
+
+  html += '<line x1="' + cx(3) + '" y1="' + cy(0) + '" x2="' + cx(5) + '" y2="' + cy(2) + '" stroke="#4e342e" stroke-width="1.3"/>';
+  html += '<line x1="' + cx(5) + '" y1="' + cy(0) + '" x2="' + cx(3) + '" y2="' + cy(2) + '" stroke="#4e342e" stroke-width="1.3"/>';
+  html += '<line x1="' + cx(3) + '" y1="' + cy(7) + '" x2="' + cx(5) + '" y2="' + cy(9) + '" stroke="#4e342e" stroke-width="1.3"/>';
+  html += '<line x1="' + cx(5) + '" y1="' + cy(7) + '" x2="' + cx(3) + '" y2="' + cy(9) + '" stroke="#4e342e" stroke-width="1.3"/>';
+
+  html += '<text x="125" y="257" text-anchor="middle" font-size="22" font-weight="bold" fill="#5d4037" letter-spacing="6">楚 河</text>';
+  html += '<text x="325" y="257" text-anchor="middle" font-size="22" font-weight="bold" fill="#5d4037" letter-spacing="6">汉 界</text>';
+
+  const markers = new Array(
+    new Array(2,1), new Array(2,7), new Array(7,1), new Array(7,7),
+    new Array(3,0), new Array(3,2), new Array(3,4), new Array(3,6), new Array(3,8),
+    new Array(6,0), new Array(6,2), new Array(6,4), new Array(6,6), new Array(6,8)
+  );
+  markers.forEach(function(pt){
+    const r = pt[0], c = pt[1];
+    const x = cx(c), y = cy(r), d = 4, l = 8;
+    if(c > 0){
+      html += '<polyline points="' + (x-d-l) + ',' + (y-d) + ' ' + (x-d) + ',' + (y-d) + ' ' + (x-d) + ',' + (y-d-l) + '" fill="none" stroke="#4e342e" stroke-width="1.2"/>';
+      html += '<polyline points="' + (x-d-l) + ',' + (y+d) + ' ' + (x-d) + ',' + (y+d) + ' ' + (x-d) + ',' + (y+d+l) + '" fill="none" stroke="#4e342e" stroke-width="1.2"/>';
+    }
+    if(c < 8){
+      html += '<polyline points="' + (x+d+l) + ',' + (y-d) + ' ' + (x+d) + ',' + (y-d) + ' ' + (x+d) + ',' + (y-d-l) + '" fill="none" stroke="#4e342e" stroke-width="1.2"/>';
+      html += '<polyline points="' + (x+d+l) + ',' + (y+d) + ' ' + (x+d) + ',' + (y+d) + ' ' + (x+d) + ',' + (y+d+l) + '" fill="none" stroke="#4e342e" stroke-width="1.2"/>';
+    }
+  });
+
+  html += '<g id="piecesLayer"></g>';
+  html += '<g id="targetsLayer"></g>';
+  svg.innerHTML = html;
+}
+
+function getSide(code){
+  return code ? PIECE_INFO[code].side : null;
+}
+
+function renderCapturedTrays(){
+  const blackTray = document.getElementById('blackCapturedTray');
+  const redTray = document.getElementById('redCapturedTray');
+
+  const sortByVal = function(a, b){
+    return PIECE_INFO[b].val - PIECE_INFO[a].val;
+  };
+
+  let bHtml = '<span class="tray-label">黑方战果 Black:</span>';
+  capturedByBlack.slice().sort(sortByVal).forEach(function(code){
+    bHtml += '<span class="mini-piece mini-red">' + PIECE_INFO[code].zh + '</span>';
+  });
+  blackTray.innerHTML = bHtml;
+
+  let rHtml = '<span class="tray-label">红方战果 Red:</span>';
+  capturedByRed.slice().sort(sortByVal).forEach(function(code){
+    rHtml += '<span class="mini-piece mini-black">' + PIECE_INFO[code].zh + '</span>';
+  });
+  redTray.innerHTML = rHtml;
+}
+
+function getPseudoMoves(b, r, c){
+  const code = b[r][c];
+  if(!code) return new Array();
+  const info = PIECE_INFO[code];
+  const side = info.side;
+  const type = info.type;
+  let moves = new Array();
+
+  const addIfValid = function(tr, tc){
+    if(tr < 0 || tr >= ROWS || tc < 0 || tc >= COLS) return false;
+    const occ = b[tr][tc];
+    if(occ && getSide(occ) === side) return false;
+    moves.push({ r:tr, c:tc });
+    return !occ;
+  };
+
+  if(type === 'k'){
+    const dirs = new Array(new Array(-1,0), new Array(1,0), new Array(0,-1), new Array(0,1));
+    dirs.forEach(function(d){
+      const nr = r + d[0], nc = c + d[1];
+      if(nc >= 3 && nc <= 5){
+        if(side === 'red' && nr >= 7 && nr <= 9) addIfValid(nr, nc);
+        if(side === 'black' && nr >= 0 && nr <= 2) addIfValid(nr, nc);
+      }
+    });
+  } else if(type === 'a'){
+    const diags = new Array(new Array(-1,-1), new Array(-1,1), new Array(1,-1), new Array(1,1));
+    diags.forEach(function(d){
+      const nr = r + d[0], nc = c + d[1];
+      if(nc >= 3 && nc <= 5){
+        if(side === 'red' && nr >= 7 && nr <= 9) addIfValid(nr, nc);
+        if(side === 'black' && nr >= 0 && nr <= 2) addIfValid(nr, nc);
+      }
+    });
+  } else if(type === 'b'){
+    const steps = new Array(
+      new Array(-2,-2,-1,-1), new Array(-2,2,-1,1),
+      new Array(2,-2,1,-1),   new Array(2,2,1,1)
+    );
+    steps.forEach(function(s){
+      const nr = r + s[0], nc = c + s[1], er = r + s[2], ec = c + s[3];
+      if(nr < 0 || nr >= ROWS || nc < 0 || nc >= COLS) return;
+      if(side === 'red' && nr < 5) return;
+      if(side === 'black' && nr > 4) return;
+      if(!b[er][ec]) addIfValid(nr, nc);
+    });
+  } else if(type === 'n'){
+    const jumps = new Array(
+      new Array(-2,-1,-1,0), new Array(-2,1,-1,0),
+      new Array(2,-1,1,0),   new Array(2,1,1,0),
+      new Array(-1,-2,0,-1), new Array(1,-2,0,-1),
+      new Array(-1,2,0,1),   new Array(1,2,0,1)
+    );
+    jumps.forEach(function(j){
+      const nr = r + j[0], nc = c + j[1], lr = r + j[2], lc = c + j[3];
+      if(nr < 0 || nr >= ROWS || nc < 0 || nc >= COLS) return;
+      if(!b[lr][lc]) addIfValid(nr, nc);
+    });
+  } else if(type === 'r'){
+    const dirs = new Array(new Array(-1,0), new Array(1,0), new Array(0,-1), new Array(0,1));
+    dirs.forEach(function(d){
+      let nr = r + d[0], nc = c + d[1];
+      while(nr >= 0 && nr < ROWS && nc >= 0 && nc < COLS){
+        if(!addIfValid(nr, nc)) break;
+        nr += d[0]; nc += d[1];
+      }
+    });
+  } else if(type === 'c'){
+    const dirs = new Array(new Array(-1,0), new Array(1,0), new Array(0,-1), new Array(0,1));
+    dirs.forEach(function(d){
+      let nr = r + d[0], nc = c + d[1], jumped = false;
+      while(nr >= 0 && nr < ROWS && nc >= 0 && nc < COLS){
+        const occ = b[nr][nc];
+        if(!jumped){
+          if(!occ) moves.push({ r:nr, c:nc });
+          else jumped = true;
+        } else {
+          if(occ){
+            if(getSide(occ) !== side) moves.push({ r:nr, c:nc });
+            break;
+          }
+        }
+        nr += d[0]; nc += d[1];
+      }
+    });
+  } else if(type === 'p'){
+    if(side === 'red'){
+      addIfValid(r - 1, c);
+      if(r <= 4){ addIfValid(r, c - 1); addIfValid(r, c + 1); }
+    } else {
+      addIfValid(r + 1, c);
+      if(r >= 5){ addIfValid(r, c - 1); addIfValid(r, c + 1); }
+    }
+  }
+  return moves;
+}
+
+function findGeneral(b, side){
+  const target = side === 'red' ? 'r_k' : 'b_k';
+  for(let r=0; r<ROWS; r++){
+    for(let c=0; c<COLS; c++){
+      if(b[r][c] === target) return { r:r, c:c };
+    }
+  }
+  return null;
+}
+
+function isInCheck(b, side){
+  const gen = findGeneral(b, side);
+  if(!gen) return true;
+  const opp = side === 'red' ? 'black' : 'red';
+
+  const oppGen = findGeneral(b, opp);
+  if(oppGen && gen.c === oppGen.c){
+    const minR = Math.min(gen.r, oppGen.r);
+    const maxR = Math.max(gen.r, oppGen.r);
+    let blocked = false;
+    for(let r = minR + 1; r < maxR; r++){
+      if(b[r][gen.c]){ blocked = true; break; }
+    }
+    if(!blocked) return true;
+  }
+
+  for(let r=0; r<ROWS; r++){
+    for(let c=0; c<COLS; c++){
+      if(getSide(b[r][c]) === opp){
+        const pm = getPseudoMoves(b, r, c);
+        if(pm.some(function(m){ return m.r === gen.r && m.c === gen.c; })){
+          return true;
+        }
+      }
+    }
+  }
+  return false;
+}
+
+function getLegalMoves(b, r, c){
+  const code = b[r][c];
+  if(!code) return new Array();
+  const side = getSide(code);
+  const pseudo = getPseudoMoves(b, r, c);
+  return pseudo.filter(function(m){
+    const nb = cloneBoard(b);
+    nb[m.r][m.c] = nb[r][c];
+    nb[r][c] = null;
+    return !isInCheck(nb, side);
+  });
+}
+
+function hasAnyLegalMove(b, side){
+  for(let r=0; r<ROWS; r++){
+    for(let c=0; c<COLS; c++){
+      if(getSide(b[r][c]) === side){
+        if(getLegalMoves(b, r, c).length > 0) return true;
+      }
+    }
+  }
+  return false;
+}
+
+function renderPieces(){
+  const pLayer = document.getElementById('piecesLayer');
+  const tLayer = document.getElementById('targetsLayer');
+  if(!pLayer || !tLayer) return;
+
+  let pHtml = '';
+  let tHtml = '';
+
+  if(lastMove){
+    tHtml += '<rect x="' + (cx(lastMove.c1)-22) + '" y="' + (cy(lastMove.r1)-22) + '" width="44" height="44" rx="8" fill="none" stroke="#ff9800" stroke-width="2" stroke-dasharray="4,3"/>';
+    tHtml += '<rect x="' + (cx(lastMove.c2)-22) + '" y="' + (cy(lastMove.r2)-22) + '" width="44" height="44" rx="8" fill="none" stroke="#ff9800" stroke-width="2.5"/>';
+  }
+
+  for(let r=0; r<ROWS; r++){
+    for(let c=0; c<COLS; c++){
+      const code = board[r][c];
+      const x = cx(c), y = cy(r);
+      if(code){
+        const info = PIECE_INFO[code];
+        const isRed = info.side === 'red';
+        const isSel = selected && selected.r === r && selected.c === c;
+        const fillCol = isRed ? '#fff8f0' : '#f4f6f8';
+        const strokeCol = isRed ? '#c62828' : '#1c242b';
+        const textCol = isRed ? '#c62828' : '#1c242b';
+
+        pHtml += '<g transform="translate(' + x + ',' + y + ')" onclick="onCellTap(' + r + ',' + c + ')" style="cursor:pointer">';
+        if(isSel){
+          pHtml += '<circle r="23" fill="none" stroke="#00e676" stroke-width="3.5"/>';
+        }
+        pHtml += '<circle r="20" fill="' + fillCol + '" stroke="' + strokeCol + '" stroke-width="2.5"/>';
+        pHtml += '<circle r="17" fill="none" stroke="' + strokeCol + '" stroke-width="0.9" opacity="0.6"/>';
+        pHtml += '<text y="4" text-anchor="middle" font-size="18" font-weight="900" fill="' + textCol + '">' + info.zh + '</text>';
+        pHtml += '<text y="14" text-anchor="middle" font-size="6.5" font-weight="bold" fill="' + textCol + '" opacity="0.85">' + info.en + '</text>';
+        pHtml += '</g>';
+      } else {
+        tHtml += '<circle cx="' + x + '" cy="' + y + '" r="21" fill="transparent" onclick="onCellTap(' + r + ',' + c + ')" style="cursor:pointer"/>';
+      }
+    }
+  }
+
+  legalTargets.forEach(function(m){
+    const x = cx(m.c), y = cy(m.r);
+    const hasEnemy = !!board[m.r][m.c];
+    if(hasEnemy){
+      tHtml += '<circle cx="' + x + '" cy="' + y + '" r="22" fill="rgba(0,230,118,0.25)" stroke="#00e676" stroke-width="3" onclick="onCellTap(' + m.r + ',' + m.c + ')" style="cursor:pointer"/>';
+    } else {
+      tHtml += '<circle cx="' + x + '" cy="' + y + '" r="8" fill="#00c853" stroke="#fff" stroke-width="1.5" onclick="onCellTap(' + m.r + ',' + m.c + ')" style="cursor:pointer"/>';
+    }
+  });
+
+  pLayer.innerHTML = pHtml;
+  tLayer.innerHTML = tHtml;
+  document.getElementById('undoBtn').disabled = (historyStack.length === 0 || gameOver || aiThinking);
+}
+
+function updateStatus(msg){
+  const dot = document.getElementById('turnDot');
+  const txt = document.getElementById('turnText');
+  if(turn === 'red'){
+    dot.style.background = '#d32f2f';
+    txt.textContent = "红方走棋 Red's Turn";
+  } else {
+    dot.style.background = '#263238';
+    txt.textContent = (gameMode === 'ai' ? "电脑思考中 AI Thinking..." : "黑方走棋 Black's Turn");
+  }
+  if(msg !== undefined){
+    document.getElementById('msgBox').innerHTML = msg;
+  }
+}
+
+function speak(zh, en){
+  if(!("speechSynthesis" in window)) return;
+  window.speechSynthesis.cancel();
+  const u1 = new SpeechSynthesisUtterance(zh); u1.lang="zh-CN"; u1.rate=1.05;
+  const u2 = new SpeechSynthesisUtterance(en); u2.lang="en-US"; u2.rate=1.0;
+  window.speechSynthesis.speak(u1);
+  window.speechSynthesis.speak(u2);
+}
+
+function onCellTap(r, c){
+  if(gameOver || aiThinking) return;
+  if(gameMode === 'ai' && turn === 'black') return;
+
+  if(selected){
+    const isLegal = legalTargets.some(function(m){ return m.r === r && m.c === c; });
+    if(isLegal){
+      makeMove(selected.r, selected.c, r, c);
+      return;
+    }
+  }
+
+  const code = board[r][c];
+  if(code && getSide(code) === turn){
+    selected = { r:r, c:c };
+    legalTargets = getLegalMoves(board, r, c);
+    renderPieces();
+    const info = PIECE_INFO[code];
+    updateStatus("已选：" + info.zh + " (" + info.en + ")，请点绿色落点<br>Selected " + info.en + ", tap a green spot.");
+  } else {
+    selected = null;
+    legalTargets = new Array();
+    renderPieces();
+  }
+}
+
+function makeMove(r1, c1, r2, c2){
+  historyStack.push({
+    board: cloneBoard(board),
+    turn: turn,
+    capturedByRed: capturedByRed.slice(),
+    capturedByBlack: capturedByBlack.slice(),
+    lastMove: lastMove ? { r1:lastMove.r1, c1:lastMove.c1, r2:lastMove.r2, c2:lastMove.c2 } : null
+  });
+
+  const movedCode = board[r1][c1];
+  const capturedCode = board[r2][c2];
+  board[r2][c2] = movedCode;
+  board[r1][c1] = null;
+  lastMove = { r1:r1, c1:c1, r2:r2, c2:c2 };
+  selected = null;
+  legalTargets = new Array();
+
+  const movedInfo = PIECE_INFO[movedCode];
+  let noteZh = (turn==='red'?'红':'黑') + movedInfo.zh + " 移动";
+  let noteEn = (turn==='red'?'Red ':'Black ') + movedInfo.en + " moved";
+  if(capturedCode){
+    const capInfo = PIECE_INFO[capturedCode];
+    noteZh += "，吃掉" + capInfo.zh;
+    noteEn += ", captured " + capInfo.en;
+    if(turn === 'red') capturedByRed.push(capturedCode);
+    else capturedByBlack.push(capturedCode);
+    renderCapturedTrays();
+  }
+
+  turn = (turn === 'red') ? 'black' : 'red';
+  renderPieces();
+
+  const inChk = isInCheck(board, turn);
+  const canMove = hasAnyLegalMove(board, turn);
+  document.getElementById('checkBadge').style.display = inChk ? 'inline-block' : 'none';
+
+  if(!canMove){
+    gameOver = true;
+    const winnerZh = (turn === 'black') ? '红方' : '黑方';
+    const winnerEn = (turn === 'black') ? 'Red' : 'Black';
+    const reasonZh = inChk ? '绝杀！' : '困毙！';
+    const reasonEn = inChk ? 'Checkmate!' : 'Stalemate!';
+    speak(reasonZh + winnerZh + "获胜", reasonEn + " " + winnerEn + " wins!");
+    updateStatus(noteZh + " — " + reasonZh + "<br>" + noteEn + " — " + reasonEn);
+    setTimeout(function(){
+      document.getElementById('winTitle').textContent = "🏆 " + winnerZh + "获胜！" + winnerEn + " Wins!";
+      document.getElementById('winSub').innerHTML = reasonZh + " " + winnerZh + "赢得本局胜利！<br>" + reasonEn + " " + winnerEn + " wins the match!";
+      document.getElementById('winModal').style.display = 'flex';
+    }, 500);
+    return;
+  }
+
+  if(inChk){
+    speak("将军", "Check!");
+    updateStatus("⚠️ 将军！" + noteZh + "<br>⚠️ Check! " + noteEn);
+  } else {
+    updateStatus(noteZh + "<br>" + noteEn);
+  }
+
+  if(gameMode === 'ai' && turn === 'black' && !gameOver){
+    aiThinking = true;
+    renderPieces();
+    setTimeout(runAIMove, 420);
+  }
+}
+
+function undoMove(){
+  if(historyStack.length === 0 || gameOver || aiThinking) return;
+  if(gameMode === 'ai' && historyStack.length >= 2){
+    historyStack.pop();
+  }
+  const prev = historyStack.pop();
+  board = prev.board;
+  turn = prev.turn;
+  capturedByRed = prev.capturedByRed;
+  capturedByBlack = prev.capturedByBlack;
+  lastMove = prev.lastMove;
+  selected = null;
+  legalTargets = new Array();
+  const inChk = isInCheck(board, turn);
+  document.getElementById('checkBadge').style.display = inChk ? 'inline-block' : 'none';
+  renderPieces();
+  renderCapturedTrays();
+  updateStatus("已悔棋 / Move undone");
+}
+
+function evaluateBoard(b){
+  let score = 0;
+  for(let r=0; r<ROWS; r++){
+    for(let c=0; c<COLS; c++){
+      const code = b[r][c];
+      if(!code) continue;
+      const info = PIECE_INFO[code];
+      let val = info.val;
+      if(info.type === 'p'){
+        if(info.side === 'black' && r >= 5) val += 12;
+        if(info.side === 'red' && r <= 4) val += 12;
+      }
+      if(info.side === 'black') score += val;
+      else score -= val;
+    }
+  }
+  return score;
+}
+
+function runAIMove(){
+  let allMoves = new Array();
+  for(let r=0; r<ROWS; r++){
+    for(let c=0; c<COLS; c++){
+      if(getSide(board[r][c]) === 'black'){
+        const lm = getLegalMoves(board, r, c);
+        lm.forEach(function(m){
+          allMoves.push({ r1:r, c1:c, r2:m.r, c2:m.c });
+        });
+      }
+    }
+  }
+
+  if(allMoves.length === 0){
+    aiThinking = false;
+    return;
+  }
+
+  allMoves.sort(function(){ return Math.random() - 0.5; });
+
+  let bestScore = -999999;
+  let bestMove = allMoves[0];
+
+  allMoves.forEach(function(mv){
+    const nb = cloneBoard(board);
+    nb[mv.r2][mv.c2] = nb[mv.r1][mv.c1];
+    nb[mv.r1][mv.c1] = null;
+
+    let minReply = evaluateBoard(nb);
+    for(let r=0; r<ROWS; r++){
+      for(let c=0; c<COLS; c++){
+        if(getSide(nb[r][c]) === 'red'){
+          const rm = getLegalMoves(nb, r, c);
+          rm.forEach(function(rmv){
+            const nb2 = cloneBoard(nb);
+            nb2[rmv.r][rmv.c] = nb2[r][c];
+            nb2[r][c] = null;
+            const sc = evaluateBoard(nb2);
+            if(sc < minReply) minReply = sc;
+          });
+        }
+      }
+    }
+
+    if(minReply > bestScore){
+      bestScore = minReply;
+      bestMove = mv;
+    }
+  });
+
+  aiThinking = false;
+  makeMove(bestMove.r1, bestMove.c1, bestMove.r2, bestMove.c2);
+}
+
+openSetup();
+</script>
+</body>
+</html>

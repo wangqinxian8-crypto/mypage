@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>围棋 Weiqi / Go</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none}
+body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue",sans-serif;background:#1a1714;color:#f5f0e6;height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+.top-bar{height:46px;background:#26211c;display:flex;align-items:center;justify-content:space-between;padding:0 10px;border-bottom:1px solid #3d342b;flex-shrink:0;gap:5px}
+.title-box{font-size:14px;font-weight:bold;color:#ffca28;white-space:nowrap}
+.btn-group{display:flex;gap:5px}
+.btn-sm{padding:5px 8px;border-radius:7px;border:1px solid #574a3e;background:#362e26;color:#f5f0e6;font-size:11px;font-weight:bold;cursor:pointer;white-space:nowrap}
+.btn-sm:active{background:#4a3f34}
+.btn-sm:disabled{opacity:0.4;cursor:not-allowed}
+.btn-score{background:#1565c0;border-color:#42a5f5}
+
+.status-bar{height:38px;background:#211c18;display:flex;align-items:center;justify-content:space-between;padding:0 12px;border-bottom:1px solid #332b24;flex-shrink:0}
+.turn-indicator{display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:bold}
+.stone-dot{width:13px;height:13px;border-radius:50%;border:1.5px solid #888}
+.cap-box{font-size:11px;color:#d7ccc8;font-weight:bold}
+
+.board-wrap{flex:1;display:flex;align-items:center;justify-content:center;padding:6px;position:relative;overflow:hidden}
+.board-box{width:100%;max-width:450px;max-height:100%;aspect-ratio:1/1;background:#deb878;border:3px solid #5d4037;border-radius:10px;box-shadow:0 6px 22px rgba(0,0,0,0.75);position:relative}
+svg{width:100%;height:100%;display:block}
+
+.bottom-bar{background:#26211c;border-top:1px solid #3d342b;padding:8px 12px 14px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-shrink:0}
+.msg-box{flex:1;font-size:11.5px;color:#d7ccc8;line-height:1.3}
+.btn-confirm{padding:8px 12px;border-radius:9px;border:none;background:#2e7d32;color:#fff;font-size:12px;font-weight:bold;cursor:pointer;white-space:nowrap;display:none}
+
+.modal{position:fixed;inset:0;background:rgba(0,0,0,0.9);z-index:50;display:flex;align-items:center;justify-content:center;padding:18px}
+.card{background:#26211c;border:2px solid #ffca28;border-radius:18px;padding:20px 16px;width:100%;max-width:365px;text-align:center}
+.card h2{font-size:19px;color:#ffca28;margin-bottom:8px;line-height:1.3}
+.card p{font-size:12px;color:#d7ccc8;margin-bottom:12px;line-height:1.45}
+.size-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.size-btn{padding:9px 4px;border-radius:9px;border:1.5px solid #574a3e;background:#362e26;color:#fff;font-size:12px;font-weight:bold;cursor:pointer}
+.size-btn.active{border-color:#ffca28;background:#4e3d28;color:#ffca28}
+.opt-row{display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:14px;font-size:12px;color:#ffecb3}
+.opt-row input{width:15px;height:15px;accent-color:#ffca28}
+.mode-btns{display:flex;flex-direction:column;gap:9px}
+.mode-btn{padding:11px;border-radius:11px;border:1.5px solid #574a3e;background:#362e26;color:#fff;font-size:13px;font-weight:bold;cursor:pointer;line-height:1.3}
+.mode-btn.hl{background:#2e7d32;border-color:#66bb6a}
+
+.score-table{background:#1c1814;border:1px solid #4a3f34;border-radius:10px;padding:12px;margin:12px 0;text-align:left;font-size:12.5px;line-height:1.65}
+</style>
+</head>
+<body>
+
+<div class="top-bar">
+  <div class="title-box">⚫⚪ 围棋 Weiqi / Go</div>
+  <div class="btn-group">
+    <button class="btn-sm" id="passBtn" onclick="passTurn()" disabled>虚手 Pass</button>
+    <button class="btn-sm btn-score" id="scoreBtn" onclick="estimateScore()">数子 Score</button>
+    <button class="btn-sm" id="undoBtn" onclick="undoMove()" disabled>悔棋 Undo</button>
+    <button class="btn-sm" onclick="openSetup()">新局 New</button>
+  </div>
+</div>
+
+<div class="status-bar">
+  <div class="turn-indicator">
+    <span class="stone-dot" id="turnDot" style="background:#111"></span>
+    <span id="turnText">黑方回合 Black</span>
+  </div>
+  <div class="cap-box" id="capBox">提子 Caps — 黑:0 | 白:0</div>
+</div>
+
+<div class="board-wrap">
+  <div class="board-box">
+    <svg id="boardSvg" viewBox="0 0 460 460"></svg>
+  </div>
+</div>
+
+<div class="bottom-bar">
+  <div class="msg-box" id="msgBox">点击交叉点落子（支持二次确认防误触）<br>Tap an intersection to place a stone</div>
+  <button class="btn-confirm" id="confirmBtn" onclick="confirmPreview()">确认落子 Place</button>
+</div>
+
+<!-- Setup Modal -->
+<div class="modal" id="setupModal">
+  <div class="card">
+    <h2>围棋<br>Weiqi / Go</h2>
+    <p>完整围棋标准规则：自动提子、禁止自杀、全局打劫（Ko）限制、双方连续虚手自动终局，以及一键智能数子点目！<br>Full Go rules: Auto-capture, Suicide prevention, Ko rule, Double-Pass end & Smart Territory Scoring!</p>
+    <div style="font-size:12px;color:#ffecb3;margin-bottom:6px;font-weight:bold">选择棋盘路数 / Board Size:</div>
+    <div class="size-row">
+      <button class="size-btn" id="sz9" onclick="pickSize(9)">9×9 路<br><span style="font-size:10px;font-weight:normal">入门快棋</span></button>
+      <button class="size-btn" id="sz13" onclick="pickSize(13)">13×13 路<br><span style="font-size:10px;font-weight:normal">中盘实战</span></button>
+      <button class="size-btn active" id="sz19" onclick="pickSize(19)">19×19 路<br><span style="font-size:10px;font-weight:normal">标准大盘</span></button>
+    </div>
+    <label class="opt-row">
+      <input type="checkbox" id="confirmToggle" checked>
+      <span>开启落子二次确认（19路防误触强烈推荐） / Tap-to-confirm</span>
+    </label>
+    <div class="mode-btns">
+      <button class="mode-btn hl" onclick="startGame('pvp')">双人对战（同屏轮流）<br><span style="font-size:11px;font-weight:normal;color:#e0e0e0">2 Players (Local Pass & Play)</span></button>
+      <button class="mode-btn" onclick="startGame('ai')">人机对战（黑先 vs 电脑白方 AI）<br><span style="font-size:11px;font-weight:normal;color:#e0e0e0">1 Player vs AI (Black vs White AI)</span></button>
+    </div>
+  </div>
+</div>
+
+<!-- Score / Result Modal -->
+<div class="modal" id="scoreModal" style="display:none">
+  <div class="card">
+    <h2 id="scoreTitle">📊 形势判断与数子<br>Territory & Score</h2>
+    <div class="score-table" id="scoreDetail"></div>
+    <div class="mode-btns">
+      <button class="mode-btn hl" id="resumeBtn" onclick="closeScoreModal()">继续对弈 Resume Game</button>
+      <button class="mode-btn" onclick="openSetup()">开始新局 New Game</button>
+    </div>
+  </div>
+</div>
+
+<script>
+let boardSize = 19;
+let margin = 22;
+let step = 23.11;
+
+let board = new Array();
+let gameMode = 'pvp'; // 'pvp' | 'ai'
+let useConfirm = true;
+let turn = 1; // 1 = Black, 2 = White
+let captures = { 1: 0, 2: 0 };
+let moveHistory = new Array();
+let boardHashes = new Set();
+let prevBoardHash = '';
+let previewPt = null;
+let lastMove = null;
+let consecutivePasses = 0;
+let gameOver = false;
+let aiThinking = false;
+let territoryMap = null; // 2D array when displaying score overlay
+
+function pickSize(sz){
+  boardSize = sz;
+  new Array(9, 13, 19).forEach(function(n){
+    document.getElementById('sz' + n).className = (n === sz) ? 'size-btn active' : 'size-btn';
+  });
+}
+
+function openSetup(){
+  document.getElementById('scoreModal').style.display = 'none';
+  document.getElementById('setupModal').style.display = 'flex';
+}
+
+function cloneBoard(b){
+  return b.map(function(row){ return row.slice(); });
+}
+
+function hashBoard(b){
+  let s = '';
+  for(let r=0; r<boardSize; r++){
+    s += b[r].join('');
+  }
+  return s;
+}
+
+function startGame(mode){
+  gameMode = mode;
+  useConfirm = document.getElementById('confirmToggle').checked;
+  document.getElementById('setupModal').style.display = 'none';
+  document.getElementById('scoreModal').style.display = 'none';
+
+  margin = (boardSize === 9) ? 34 : (boardSize === 13 ? 28 : 22);
+  step = (460 - 2 * margin) / (boardSize - 1);
+
+  board = new Array();
+  for(let r=0; r<boardSize; r++){
+    let row = new Array();
+    for(let c=0; c<boardSize; c++) row.push(0);
+    board.push(row);
+  }
+
+  turn = 1;
+  captures = { 1: 0, 2: 0 };
+  moveHistory = new Array();
+  prevBoardHash = hashBoard(board);
+  previewPt = null;
+  lastMove = null;
+  consecutivePasses = 0;
+  gameOver = false;
+  aiThinking = false;
+  territoryMap = null;
+  document.getElementById('confirmBtn').style.display = 'none';
+
+  drawBoardBase();
+  renderStones();
+  updateStatus("黑棋先手，点击交叉点落子<br>Black moves first. Tap an intersection.");
+}
+
+function cx(c){ return margin + c * step; }
+function cy(r){ return margin + r * step; }
+
+function drawBoardBase(){
+  const svg = document.getElementById('boardSvg');
+  let html = '';
+
+  html += '<defs>';
+  html += '<radialGradient id="gradBlack" cx="35%" cy="30%" r="65%"><stop offset="0%" stop-color="#666"/><stop offset="40%" stop-color="#222"/><stop offset="100%" stop-color="#000"/></radialGradient>';
+  html += '<radialGradient id="gradWhite" cx="35%" cy="30%" r="65%"><stop offset="0%" stop-color="#fff"/><stop offset="70%" stop-color="#ececec"/><stop offset="100%" stop-color="#bdbdbd"/></radialGradient>';
+  html += '</defs>';
+
+  const pad = margin - 8;
+  html += '<rect x="' + pad + '" y="' + pad + '" width="' + (460 - 2*pad) + '" height="' + (460 - 2*pad) + '" fill="none" stroke="#4e342e" stroke-width="1.8"/>';
+
+  for(let i=0; i<boardSize; i++){
+    const sw = (i===0 || i===boardSize-1) ? '1.5' : '1.0';
+    html += '<line x1="' + cx(0) + '" y1="' + cy(i) + '" x2="' + cx(boardSize-1) + '" y2="' + cy(i) + '" stroke="#4e342e" stroke-width="' + sw + '"/>';
+    html += '<line x1="' + cx(i) + '" y1="' + cy(0) + '" x2="' + cx(i) + '" y2="' + cy(boardSize-1) + '" stroke="#4e342e" stroke-width="' + sw + '"/>';
+  }
+
+  // Star points (Hoshi)
+  let stars = new Array();
+  if(boardSize === 19){
+    new Array(3, 9, 15).forEach(function(r){
+      new Array(3, 9, 15).forEach(function(c){ stars.push(new Array(r, c)); });
+    });
+  } else if(boardSize === 13){
+    stars = new Array(new Array(3,3), new Array(3,9), new Array(6,6), new Array(9,3), new Array(9,9));
+  } else if(boardSize === 9){
+    stars = new Array(new Array(2,2), new Array(2,6), new Array(4,4), new Array(6,2), new Array(6,6));
+  }
+  const starR = (boardSize === 19) ? 2.8 : 3.6;
+  stars.forEach(function(pt){
+    html += '<circle cx="' + cx(pt[1]) + '" cy="' + cy(pt[0]) + '" r="' + starR + '" fill="#3e2723"/>';
+  });
+
+  html += '<g id="territoryLayer"></g>';
+  html += '<g id="stonesLayer"></g>';
+  html += '<g id="hitLayer"></g>';
+  svg.innerHTML = html;
+}
+
+function inBounds(r, c){ return r >= 0 && r < boardSize && c >= 0 && c < boardSize; }
+
+// Find connected group and its liberties on board b
+function getGroupAndLiberties(b, startR, startC){
+  const color = b[startR][startC];
+  if(color === 0) return null;
+  let visited = new Set();
+  let libSet = new Set();
+  let group = new Array();
+  let queue = new Array({ r:startR, c:startC });
+  visited.add(startR + ',' + startC);
+
+  const dirs = new Array(new Array(-1,0), new Array(1,0), new Array(0,-1), new Array(0,1));
+  while(queue.length > 0){
+    const cur = queue.shift();
+    group.push(cur);
+    dirs.forEach(function(d){
+      const nr = cur.r + d[0], nc = cur.c + d[1];
+      if(!inBounds(nr, nc)) return;
+      const val = b[nr][nc];
+      const key = nr + ',' + nc;
+      if(val === 0){
+        libSet.add(key);
+      } else if(val === color && !visited.has(key)){
+        visited.add(key);
+        queue.push({ r:nr, c:nc });
+      }
+    });
+  }
+  return { group:group, liberties:libSet.size };
+}
+
+// Simulate placing stone `side` at (r, c); returns { valid, newBoard, capturedCount, reason }
+function tryPlaceOnBoard(b, r, c, side, koHash){
+  if(!inBounds(r, c) || b[r][c] !== 0) return { valid:false, reason:'occupied' };
+  const opp = (side === 1) ? 2 : 1;
+  const nb = cloneBoard(b);
+  nb[r][c] = side;
+
+  let capturedCount = 0;
+  const dirs = new Array(new Array(-1,0), new Array(1,0), new Array(0,-1), new Array(0,1));
+
+  // Check adjacent opponent groups for capture
+  dirs.forEach(function(d){
+    const nr = r + d[0], nc = c + d[1];
+    if(inBounds(nr, nc) && nb[nr][nc] === opp){
+      const info = getGroupAndLiberties(nb, nr, nc);
+      if(info && info.liberties === 0){
+        info.group.forEach(function(pt){
+          nb[pt.r][pt.c] = 0;
+          capturedCount++;
+        });
+      }
+    }
+  });
+
+  // Check suicide rule: own group must have >= 1 liberty after captures
+  const ownInfo = getGroupAndLiberties(nb, r, c);
+  if(ownInfo && ownInfo.liberties === 0){
+    return { valid:false, reason:'suicide' };
+  }
+
+  // Check simple Ko rule: cannot immediately recreate the exact previous board state
+  const h = hashBoard(nb);
+  if(koHash && h === koHash){
+    return { valid:false, reason:'ko' };
+  }
+
+  return { valid:true, newBoard:nb, capturedCount:capturedCount, hash:h };
+}
+
+function renderStones(){
+  const sLayer = document.getElementById('stonesLayer');
+  const hLayer = document.getElementById('hitLayer');
+  const tLayer = document.getElementById('territoryLayer');
+  if(!sLayer || !hLayer) return;
+
+  const stoneR = step * 0.455;
+  let sHtml = '';
+  let hHtml = '';
+  let tHtml = '';
+
+  for(let r=0; r<boardSize; r++){
+    for(let c=0; c<boardSize; c++){
+      const x = cx(c), y = cy(r);
+      const val = board[r][c];
+      if(val === 1 || val === 2){
+        const fillUrl = (val === 1) ? 'url(#gradBlack)' : 'url(#gradWhite)';
+        const strokeCol = (val === 1) ? '#000' : '#9e9e9e';
+        sHtml += '<circle cx="' + x + '" cy="' + y + '" r="' + stoneR + '" fill="' + fillUrl + '" stroke="' + strokeCol + '" stroke-width="0.7"/>';
+      }
+      if(territoryMap && territoryMap[r][c] !== 0){
+        const tCol = (territoryMap[r][c] === 1) ? '#111' : '#fff';
+        const sq = stoneR * 0.58;
+        tHtml += '<rect x="' + (x - sq/2) + '" y="' + (y - sq/2) + '" width="' + sq + '" height="' + sq + '" fill="' + tCol + '" stroke="#ffca28" stroke-width="0.8"/>';
+      }
+      hHtml += '<rect x="' + (x - step/2) + '" y="' + (y - step/2) + '" width="' + step + '" height="' + step + '" fill="transparent" onclick="onTap(' + r + ',' + c + ')" style="cursor:pointer"/>';
+    }
+  }
+
+  if(lastMove){
+    const lx = cx(lastMove.c), ly = cy(lastMove.r);
+    const markR = Math.max(2.6, stoneR * 0.28);
+    sHtml += '<circle cx="' + lx + '" cy="' + ly + '" r="' + markR + '" fill="#ff1744"/>';
+  }
+
+  if(previewPt && !gameOver){
+    const px = cx(previewPt.c), py = cy(previewPt.r);
+    const pCol = (turn === 1) ? 'rgba(0,0,0,0.45)' : 'rgba(255,255,255,0.75)';
+    sHtml += '<circle cx="' + px + '" cy="' + py + '" r="' + stoneR + '" fill="' + pCol + '" stroke="#00e676" stroke-width="2" stroke-dasharray="3,2"/>';
+    sHtml += '<line x1="' + (px - stoneR*0.7) + '" y1="' + py + '" x2="' + (px + stoneR*0.7) + '" y2="' + py + '" stroke="#00e676" stroke-width="1.6"/>';
+    sHtml += '<line x1="' + px + '" y1="' + (py - stoneR*0.7) + '" x2="' + px + '" y2="' + (py + stoneR*0.7) + '" stroke="#00e676" stroke-width="1.6"/>';
+  }
+
+  tLayer.innerHTML = tHtml;
+  sLayer.innerHTML = sHtml;
+  hLayer.innerHTML = hHtml;
+  document.getElementById('undoBtn').disabled = (moveHistory.length === 0 || gameOver || aiThinking);
+  document.getElementById('passBtn').disabled = (gameOver || aiThinking);
+}
+
+function updateStatus(msg){
+  const dot = document.getElementById('turnDot');
+  const txt = document.getElementById('turnText');
+  if(turn === 1){
+    dot.style.background = '#111';
+    txt.textContent = "黑方回合 Black";
+  } else {
+    dot.style.background = '#fff';
+    txt.textContent = (gameMode === 'ai' ? "电脑思考 AI..." : "白方回合 White");
+  }
+  document.getElementById('capBox').textContent = "提子 Caps — 黑:" + captures[1] + " | 白:" + captures[2];
+  if(msg !== undefined){
+    document.getElementById('msgBox').innerHTML = msg;
+  }
+}
+
+function speak(zh, en){
+  if(!("speechSynthesis" in window)) return;
+  window.speechSynthesis.cancel();
+  const u1 = new SpeechSynthesisUtterance(zh); u1.lang="zh-CN"; u1.rate=1.05;
+  const u2 = new SpeechSynthesisUtterance(en); u2.lang="en-US"; u2.rate=1.0;
+  window.speechSynthesis.speak(u1);
+  window.speechSynthesis.speak(u2);
+}
+
+function onTap(r, c){
+  if(gameOver || aiThinking) return;
+  if(gameMode === 'ai' && turn === 2) return;
+  if(board[r][c] !== 0) return;
+
+  territoryMap = null;
+
+  if(useConfirm){
+    if(previewPt && previewPt.r === r && previewPt.c === c){
+      confirmPreview();
+      return;
+    }
+    const test = tryPlaceOnBoard(board, r, c, turn, prevBoardHash);
+    if(!test.valid){
+      if(test.reason === 'suicide') updateStatus("⚠️ 禁着点：不能自杀！<br>Illegal move: Suicide is not allowed!");
+      else if(test.reason === 'ko') updateStatus("⚠️ 打劫规则：不能立即回提，请先寻劫！<br>Ko rule: Cannot immediately recapture!");
+      return;
+    }
+    previewPt = { r:r, c:c };
+    document.getElementById('confirmBtn').style.display = 'inline-block';
+    renderStones();
+    updateStatus("已瞄准交叉点，再点一次或按【确认落子】<br>Aimed! Tap again or press Place to confirm.");
+  } else {
+    executePlace(r, c);
+  }
+}
+
+function confirmPreview(){
+  if(!previewPt || gameOver || aiThinking) return;
+  const r = previewPt.r, c = previewPt.c;
+  previewPt = null;
+  document.getElementById('confirmBtn').style.display = 'none';
+  executePlace(r, c);
+}
+
+function executePlace(r, c){
+  const res = tryPlaceOnBoard(board, r, c, turn, prevBoardHash);
+  if(!res.valid){
+    if(res.reason === 'suicide') updateStatus("⚠️ 禁着点：不能自杀！<br>Illegal move: Suicide is not allowed!");
+    else if(res.reason === 'ko') updateStatus("⚠️ 打劫规则：不能立即回提，请先寻劫！<br>Ko rule: Cannot immediately recapture!");
+    return;
+  }
+
+  moveHistory.push({
+    board: cloneBoard(board),
+    turn: turn,
+    captures: { 1: captures[1], 2: captures[2] },
+    prevBoardHash: prevBoardHash,
+    lastMove: lastMove ? { r:lastMove.r, c:lastMove.c } : null,
+    consecutivePasses: consecutivePasses
+  });
+
+  prevBoardHash = hashBoard(board);
+  board = res.newBoard;
+  captures[turn] += res.capturedCount;
+  lastMove = { r:r, c:c };
+  consecutivePasses = 0;
+  previewPt = null;
+  document.getElementById('confirmBtn').style.display = 'none';
+
+  const sideZh = (turn === 1) ? '黑方' : '白方';
+  const sideEn = (turn === 1) ? 'Black' : 'White';
+  let noteZh = sideZh + "落子";
+  let noteEn = sideEn + " placed a stone";
+  if(res.capturedCount > 0){
+    noteZh += "，提掉对方 " + res.capturedCount + " 子！";
+    noteEn += ", captured " + res.capturedCount + "!";
+    speak("提子" + res.capturedCount + "颗", "Captured " + res.capturedCount);
+  }
+
+  turn = (turn === 1) ? 2 : 1;
+  renderStones();
+  updateStatus(noteZh + "<br>" + noteEn);
+
+  if(gameMode === 'ai' && turn === 2 && !gameOver){
+    aiThinking = true;
+    renderStones();
+    setTimeout(runAIMove, 350);
+  }
+}
+
+function passTurn(){
+  if(gameOver || aiThinking) return;
+  previewPt = null;
+  territoryMap = null;
+  document.getElementById('confirmBtn').style.display = 'none';
+
+  moveHistory.push({
+    board: cloneBoard(board),
+    turn: turn,
+    captures: { 1: captures[1], 2: captures[2] },
+    prevBoardHash: prevBoardHash,
+    lastMove: lastMove ? { r:lastMove.r, c:lastMove.c } : null,
+    consecutivePasses: consecutivePasses
+  });
+
+  consecutivePasses++;
+  const sideZh = (turn === 1) ? '黑方' : '白方';
+  const sideEn = (turn === 1) ? 'Black' : 'White';
+
+  if(consecutivePasses >= 2){
+    gameOver = true;
+    renderStones();
+    updateStatus("双方连续虚手，对局结束！正在数子...<br>Both passed. Game over! Counting score...");
+    estimateScore(true);
+    return;
+  }
+
+  prevBoardHash = hashBoard(board);
+  turn = (turn === 1) ? 2 : 1;
+  renderStones();
+  updateStatus(sideZh + "选择虚手（停一手），轮到对方<br>" + sideEn + " passed.");
+
+  if(gameMode === 'ai' && turn === 2 && !gameOver){
+    aiThinking = true;
+    renderStones();
+    setTimeout(runAIMove, 350);
+  }
+}
+
+function undoMove(){
+  if(moveHistory.length === 0 || gameOver || aiThinking) return;
+  previewPt = null;
+  territoryMap = null;
+  document.getElementById('confirmBtn').style.display = 'none';
+
+  if(gameMode === 'ai' && moveHistory.length >= 2){
+    moveHistory.pop();
+  }
+  const prev = moveHistory.pop();
+  board = prev.board;
+  turn = prev.turn;
+  captures = prev.captures;
+  prevBoardHash = prev.prevBoardHash;
+  lastMove = prev.lastMove;
+  consecutivePasses = prev.consecutivePasses;
+  renderStones();
+  updateStatus("已悔棋 / Move undone");
+}
+
+// Flood-fill empty regions to estimate Chinese Area Scoring (stones on board + surrounded territory)
+function estimateScore(isFinal){
+  let visited = new Set();
+  let tMap = new Array();
+  for(let r=0; r<boardSize; r++){
+    let row = new Array();
+    for(let c=0; c<boardSize; c++) row.push(0);
+    tMap.push(row);
+  }
+
+  let blackStones = 0, whiteStones = 0;
+  for(let r=0; r<boardSize; r++){
+    for(let c=0; c<boardSize; c++){
+      if(board[r][c] === 1) blackStones++;
+      else if(board[r][c] === 2) whiteStones++;
+    }
+  }
+
+  let blackTerr = 0, whiteTerr = 0, neutral = 0;
+  const dirs = new Array(new Array(-1,0), new Array(1,0), new Array(0,-1), new Array(0,1));
+
+  for(let r=0; r<boardSize; r++){
+    for(let c=0; c<boardSize; c++){
+      if(board[r][c] !== 0) continue;
+      const key = r + ',' + c;
+      if(visited.has(key)) continue;
+
+      let region = new Array();
+      let touchesBlack = false;
+      let touchesWhite = false;
+      let queue = new Array({ r:r, c:c });
+      visited.add(key);
+
+      while(queue.length > 0){
+        const cur = queue.shift();
+        region.push(cur);
+        dirs.forEach(function(d){
+          const nr = cur.r + d[0], nc = cur.c + d[1];
+          if(!inBounds(nr, nc)) return;
+          const v = board[nr][nc];
+          if(v === 1) touchesBlack = true;
+          else if(v === 2) touchesWhite = true;
+          else {
+            const nk = nr + ',' + nc;
+            if(!visited.has(nk)){
+              visited.add(nk);
+              queue.push({ r:nr, c:nc });
+            }
+          }
+        });
+      }
+
+      if(touchesBlack && !touchesWhite){
+        blackTerr += region.length;
+        region.forEach(function(pt){ tMap[pt.r][pt.c] = 1; });
+      } else if(touchesWhite && !touchesBlack){
+        whiteTerr += region.length;
+        region.forEach(function(pt){ tMap[pt.r][pt.c] = 2; });
+      } else {
+        neutral += region.length;
+      }
+    }
+  }
+
+  territoryMap = tMap;
+  renderStones();
+
+  const komi = (boardSize === 19) ? 7.5 : 5.5;
+  const blackTotal = blackStones + blackTerr;
+  const whiteTotal = whiteStones + whiteTerr + komi;
+  const diff = Math.abs(blackTotal - whiteTotal).toFixed(1);
+  const leaderZh = (blackTotal > whiteTotal) ? '黑方' : '白方';
+  const leaderEn = (blackTotal > whiteTotal) ? 'Black' : 'White';
+
+  document.getElementById('scoreTitle').innerHTML = isFinal
+    ? ("🏆 终局数子：" + leaderZh + "胜！<br>Final Score: " + leaderEn + " Wins!")
+    : ("📊 当前形势判断（中国数子法）<br>Territory & Area Score");
+
+  document.getElementById('scoreDetail').innerHTML =
+    "<b>⚫ 黑方 Black：</b>棋子 " + blackStones + " + 围空 " + blackTerr + " = <b>" + blackTotal + " 子</b><br>" +
+    "<b>⚪ 白方 White：</b>棋子 " + whiteStones + " + 围空 " + whiteTerr + " + 贴目 " + komi + " = <b>" + whiteTotal + " 子</b><br>" +
+    "<span style='color:#90a4ae;font-size:11px'>（公共单官未归属空点 Neutral：" + neutral + " 目，棋盘已用小方块标出归属）</span><br><br>" +
+    "<span style='color:#ffca28;font-size:14px;font-weight:bold'>结果：" + leaderZh + "领先 " + diff + " 子 (" + leaderEn + " +" + diff + ")</span>";
+
+  document.getElementById('resumeBtn').style.display = isFinal ? 'none' : 'block';
+  document.getElementById('scoreModal').style.display = 'flex';
+  if(isFinal){
+    speak("终局数子，" + leaderZh + "胜" + diff + "子", "Game over. " + leaderEn + " wins by " + diff + " points.");
+  }
+}
+
+function closeScoreModal(){
+  document.getElementById('scoreModal').style.display = 'none';
+}
+
+// Heuristic Go AI (evaluates captures, liberties, neighbor connections, star/corner influence)
+function runAIMove(){
+  let candidates = new Array();
+  const dirs = new Array(new Array(-1,0), new Array(1,0), new Array(0,-1), new Array(0,1));
+
+  for(let r=0; r<boardSize; r++){
+    for(let c=0; c<boardSize; c++){
+      if(board[r][c] !== 0) continue;
+      const sim = tryPlaceOnBoard(board, r, c, 2, prevBoardHash);
+      if(!sim.valid) continue;
+
+      // Avoid filling own true 1-point eye unless capturing
+      let ownNeighbors = 0;
+      let oppNeighbors = 0;
+      let emptyNeighbors = 0;
+      dirs.forEach(function(d){
+        const nr = r + d[0], nc = c + d[1];
+        if(!inBounds(nr, nc)) ownNeighbors++;
+        else if(board[nr][nc] === 2) ownNeighbors++;
+        else if(board[nr][nc] === 1) oppNeighbors++;
+        else emptyNeighbors++;
+      });
+      if(ownNeighbors === 4 && sim.capturedCount === 0) continue;
+
+      let score = sim.capturedCount * 120;
+
+      // Check liberties of newly placed group (avoid self-atari)
+      const myGrp = getGroupAndLiberties(sim.newBoard, r, c);
+      if(myGrp.liberties === 1 && sim.capturedCount === 0) score -= 85;
+      else score += Math.min(myGrp.liberties, 4) * 8;
+
+      // Check if putting opponent group into Atari (1 liberty left)
+      dirs.forEach(function(d){
+        const nr = r + d[0], nc = c + d[1];
+        if(inBounds(nr, nc) && sim.newBoard[nr][nc] === 1){
+          const oppGrp = getGroupAndLiberties(sim.newBoard, nr, nc);
+          if(oppGrp && oppGrp.liberties === 1) score += 55 + oppGrp.group.length * 15;
+        }
+      });
+
+      // Prefer 3rd/4th line early on
+      const edgeDistR = Math.min(r, boardSize - 1 - r);
+      const edgeDistC = Math.min(c, boardSize - 1 - c);
+      if((edgeDistR === 2 || edgeDistR === 3) && (edgeDistC === 2 || edgeDistC === 3)) score += 18;
+      if(edgeDistR === 0 || edgeDistC === 0) score -= 12;
+
+      score += oppNeighbors * 6 + ownNeighbors * 4 + Math.random() * 14;
+      candidates.push({ r:r, c:c, score:score });
+    }
+  }
+
+  aiThinking = false;
+  if(candidates.length === 0){
+    passTurn();
+    return;
+  }
+
+  candidates.sort(function(a, b){ return b.score - a.score; });
+  executePlace(candidates[0].r, candidates[0].c);
+}
+
+openSetup();
+</script>
+</body>
+</html>

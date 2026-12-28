@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-select:none">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>斗兽棋动物头像版 Jungle Chess</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none}
+body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue",sans-serif;background:#1b3320;color:#f5f5f5;height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+.top-bar{height:44px;background:#112215;display:flex;align-items:center;justify-content:space-between;padding:0 10px;border-bottom:1.5px solid #2e5a36;flex-shrink:0}
+.title-box{font-size:14px;font-weight:bold;color:#ffd54f}
+.turn-pill{font-size:11.5px;background:#24472b;padding:4px 10px;border-radius:12px;border:1px solid #4caf50;color:#fff;font-weight:bold}
+.btn-sm{padding:5px 9px;border-radius:8px;border:1px solid #4caf50;background:#2e7d32;color:#fff;font-size:11px;font-weight:bold;cursor:pointer}
+.btn-sm.undo{background:#455a64;border-color:#78909c}
+
+.cap-bar{height:34px;background:rgba(0,0,0,0.28);display:flex;align-items:center;padding:0 8px;gap:4px;overflow-x:auto;flex-shrink:0;border-bottom:1px solid rgba(255,255,255,0.08)}
+.cap-lbl{font-size:10px;color:#a5d6a7;white-space:nowrap;margin-right:2px;font-weight:bold}
+.mini-piece{width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0;border:1.5px solid #fff}
+.mini-red{background:#c62828;border-color:#ffcdd2}
+.mini-blue{background:#1565c0;border-color:#bbdefb}
+
+.board-wrap{flex:1;display:flex;align-items:center;justify-content:center;padding:6px;overflow:hidden}
+.board{display:grid;grid-template-columns:repeat(7,1fr);grid-template-rows:repeat(9,1fr);gap:2px;background:#3e2723;border:3px solid #5d4037;border-radius:10px;padding:3px;box-shadow:0 8px 24px rgba(0,0,0,0.6)}
+
+.cell{background:#a5d6a7;border-radius:4px;position:relative;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.cell.river{background:#4fc3f7;box-shadow:inset 0 0 6px #0288d1}
+.cell.trap{background:#ffe082;border:1px dashed #f57c00}
+.cell.den-blue{background:#1976d2;border:2px solid #bbdefb}
+.cell.den-red{background:#d32f2f;border:2px solid #ffcdd2}
+.cell-bg-txt{position:absolute;font-size:9px;font-weight:bold;opacity:0.65;pointer-events:none;text-align:center;line-height:1.1;color:#263238}
+.den-blue .cell-bg-txt,.den-red .cell-bg-txt{color:#fff;opacity:0.9}
+
+.cell.valid-move::after{content:"";width:14px;height:14px;border-radius:50%;background:rgba(0,230,118,0.85);border:2px solid #fff;box-shadow:0 0 8px #00e676;position:absolute;z-index:15;pointer-events:none}
+.cell.valid-cap{box-shadow:inset 0 0 0 2.5px #ff1744;background:#ffcdd2}
+
+.piece{width:88%;height:88%;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;z-index:10;box-shadow:0 3px 5px rgba(0,0,0,0.55);transition:transform 0.12s}
+.piece.red{background:radial-gradient(circle at 30% 30%,#ef5350,#b71c1c);border:2px solid #ffebee;color:#fff}
+.piece.blue{background:radial-gradient(circle at 30% 30%,#42a5f5,#0d47a1);border:2px solid #e3f2fd;color:#fff}
+.piece.selected{transform:scale(1.13);box-shadow:0 0 0 3px #00e676,0 6px 12px rgba(0,0,0,0.7);z-index:12}
+
+.p-avatar{font-size:17px;line-height:1;filter:drop-shadow(0 1px 1px rgba(0,0,0,0.5))}
+.p-name{font-size:8.5px;font-weight:900;line-height:1.05;margin-top:1px;letter-spacing:-0.3px;text-shadow:0 1px 2px rgba(0,0,0,0.8)}
+.p-rank{position:absolute;top:-2px;right:-2px;width:13px;height:13px;border-radius:50%;background:#ffca28;color:#1b1b1b;font-size:8.5px;font-weight:900;display:flex;align-items:center;justify-content:center;border:1px solid #3e2723}
+
+.bot-bar{height:38px;background:#112215;border-top:1px solid #2e5a36;display:flex;align-items:center;justify-content:space-between;padding:0 10px;font-size:11px;color:#c8e6c9;flex-shrink:0}
+
+.modal{position:fixed;inset:0;background:rgba(0,0,0,0.88);z-index:50;display:flex;align-items:center;justify-content:center;padding:18px}
+.card{background:#1b3b22;border:2px solid #ffd54f;border-radius:18px;padding:20px 16px;width:100%;max-width:360px;text-align:center}
+.card h2{font-size:19px;color:#ffd54f;margin-bottom:8px}
+.card p{font-size:12px;color:#e8f5e9;margin-bottom:14px;line-height:1.5}
+.m-btn{width:100%;padding:12px;border-radius:12px;border:1.5px solid #81c784;background:#2e7d32;color:#fff;font-size:14px;font-weight:bold;cursor:pointer;margin-top:8px}
+.m-btn.blue{background:#1565c0;border-color:#64b5f6}
+</style>
+</head>
+<body>
+
+<div class="top-bar">
+  <div class="title-box">🦁 斗兽棋 Jungle</div>
+  <div class="turn-pill" id="turnPill">红方走 Red</div>
+  <div style="display:flex;gap:4px">
+    <button class="btn-sm undo" onclick="undoMove()">悔棋 Undo</button>
+    <button class="btn-sm" onclick="openSetup()">新局 New</button>
+  </div>
+</div>
+
+<div class="cap-bar" id="capBlueBar"><span class="cap-lbl">蓝方战果 Blue:</span></div>
+
+<div class="board-wrap" id="boardWrap">
+  <div class="board" id="board"></div>
+</div>
+
+<div class="cap-bar" id="capRedBar"><span class="cap-lbl">红方战果 Red:</span></div>
+
+<div class="bot-bar">
+  <span id="statusTxt">象8>狮7>虎6>豹5>狼4>狗3>猫2>鼠1>象8</span>
+  <span id="modeBadge" style="color:#ffd54f;font-weight:bold">双人 2P</span>
+</div>
+
+<div class="modal" id="setupModal">
+  <div class="card">
+    <h2 id="mTitle">🐘 斗兽棋 · 动物头像版<br>Jungle Chess (Dou Shou Qi)</h2>
+    <p id="mSub">每枚棋子均配有专属高清动物头像与等级徽章！<br>🐘象(8) &gt; 🦁狮(7) &gt; 🐯虎(6) &gt; 🐆豹(5) &gt; 🐺狼(4) &gt; 🐶狗(3) &gt; 🐱猫(2) &gt; 🐭鼠(1) &gt; 🐘象(8)<br>支持鼠入小河、狮虎跳河、陷阱归零与兽穴绝杀！</p>
+    <button class="m-btn" onclick="startGame('2p')">双人对战（同屏轮流）<br><span style="font-size:11px;font-weight:normal">2 Players Pass &amp; Play</span></button>
+    <button class="m-btn blue" onclick="startGame('ai')">人机对战（红方 vs 电脑蓝方）<br><span style="font-size:11px;font-weight:normal">1 Player vs Computer AI</span></button>
+  </div>
+</div>
+
+<script>
+const ANIMALS = {
+  8: { zh:'象', en:'Elephant', icon:'🐘', rank:8 },
+  7: { zh:'狮', en:'Lion',     icon:'🦁', rank:7 },
+  6: { zh:'虎', en:'Tiger',    icon:'🐯', rank:6 },
+  5: { zh:'豹', en:'Leopard',  icon:'🐆', rank:5 },
+  4: { zh:'狼', en:'Wolf',     icon:'🐺', rank:4 },
+  3: { zh:'狗', en:'Dog',      icon:'🐶', rank:3 },
+  2: { zh:'猫', en:'Cat',      icon:'🐱', rank:2 },
+  1: { zh:'鼠', en:'Rat',      icon:'🐭', rank:1 }
+};
+
+let gameMode = '2p';
+let grid = new Array();
+let turn = 'red';
+let selected = null;
+let validMoves = new Array();
+let capByRed = new Array();
+let capByBlue = new Array();
+let historyStack = new Array();
+let gameOver = false;
+let aiTimer = null;
+
+function speak(zh, en){
+  if(!("speechSynthesis" in window)) return;
+  window.speechSynthesis.cancel();
+  const u1 = new SpeechSynthesisUtterance(zh); u1.lang="zh-CN"; u1.rate=1.1;
+  const u2 = new SpeechSynthesisUtterance(en); u2.lang="en-US"; u2.rate=1.05;
+  window.speechSynthesis.speak(u1); window.speechSynthesis.speak(u2);
+}
+
+function cellType(r, c){
+  if(r===0 && c===3) return 'den-blue';
+  if(r===8 && c===3) return 'den-red';
+  if((r===0 && (c===2||c===4)) || (r===1 && c===3)) return 'trap-blue';
+  if((r===8 && (c===2||c===4)) || (r===7 && c===3)) return 'trap-red';
+  if(r>=3 && r<=5 && (c===1||c===2||c===4||c===5)) return 'river';
+  return 'land';
+}
+
+function sizeBoard(){
+  const wrap = document.getElementById('boardWrap');
+  const b = document.getElementById('board');
+  const h = wrap.clientHeight - 12;
+  const w = wrap.clientWidth - 12;
+  const cellSz = Math.floor(Math.min(w / 7, h / 9));
+  b.style.width = (cellSz * 7 + 20) + 'px';
+  b.style.height = (cellSz * 9 + 24) + 'px';
+}
+window.addEventListener('resize', sizeBoard);
+
+function openSetup(){
+  if(aiTimer) clearTimeout(aiTimer);
+  document.getElementById('mTitle').innerHTML = '🐘 斗兽棋 · 动物头像版<br>Jungle Chess (Dou Shou Qi)';
+  document.getElementById('mSub').innerHTML = '每枚棋子均配有专属高清动物头像与等级徽章！<br>🐘象(8) &gt; 🦁狮(7) &gt; 🐯虎(6) &gt; 🐆豹(5) &gt; 🐺狼(4) &gt; 🐶狗(3) &gt; 🐱猫(2) &gt; 🐭鼠(1) &gt; 🐘象(8)';
+  document.getElementById('setupModal').style.display = 'flex';
+}
+
+function startGame(m){
+  if(aiTimer) clearTimeout(aiTimer);
+  gameMode = m;
+  turn = 'red';
+  selected = null;
+  validMoves = new Array();
+  capByRed = new Array();
+  capByBlue = new Array();
+  historyStack = new Array();
+  gameOver = false;
+  document.getElementById('setupModal').style.display = 'none';
+  document.getElementById('modeBadge').textContent = m==='2p' ? '双人 2P' : '人机 vs AI';
+
+  grid = new Array();
+  for(let r=0; r<9; r++){
+    let row = new Array(7).fill(null);
+    grid.push(row);
+  }
+
+  const blueInit = new Array(
+    {r:0,c:0,k:7},{r:0,c:6,k:6},{r:1,c:1,k:3},{r:1,c:5,k:2},
+    {r:2,c:0,k:1},{r:2,c:2,k:5},{r:2,c:4,k:4},{r:2,c:6,k:8}
+  );
+  const redInit = new Array(
+    {r:8,c:6,k:7},{r:8,c:0,k:6},{r:7,c:5,k:3},{r:7,c:1,k:2},
+    {r:6,c:6,k:1},{r:6,c:4,k:5},{r:6,c:2,k:4},{r:6,c:0,k:8}
+  );
+  blueInit.forEach(function(p){ grid[p.r][p.c] = { side:'blue', rank:p.k }; });
+  redInit.forEach(function(p){ grid[p.r][p.c] = { side:'red', rank:p.k }; });
+
+  sizeBoard();
+  render();
+}
+
+function canCapture(att, def, r1, c1, r2, c2){
+  if(!def) return true;
+  if(att.side === def.side) return false;
+  const t1 = cellType(r1, c1);
+  const t2 = cellType(r2, c2);
+  // Rat in river cannot capture Elephant on land; Rat on land cannot capture Rat in river
+  if(t1 === 'river' && t2 !== 'river') return false;
+  if(t1 !== 'river' && t2 === 'river') return false;
+  // Enemy piece inside defender's own trap has rank 0
+  if((def.side === 'red' && t2 === 'trap-red') || (def.side === 'blue' && t2 === 'trap-blue')){
+    return true;
+  }
+  // Rat (1) captures Elephant (8)
+  if(att.rank === 1 && def.rank === 8) return true;
+  if(att.rank === 8 && def.rank === 1) return false;
+  return att.rank >= def.rank;
+}
+
+function getLegalMoves(r, c){
+  const p = grid[r][c];
+  if(!p) return new Array();
+  let moves = new Array();
+  const dirs = new Array({dr:-1,dc:0},{dr:1,dc:0},{dr:0,dc:-1},{dr:0,dc:1});
+
+  dirs.forEach(function(d){
+    let nr = r + d.dr;
+    let nc = c + d.dc;
+    if(nr<0 || nr>=9 || nc<0 || nc>=7) return;
+    const targetType = cellType(nr, nc);
+
+    // Cannot enter own den
+    if((p.side === 'red' && targetType === 'den-red') || (p.side === 'blue' && targetType === 'den-blue')) return;
+
+    if(targetType === 'river'){
+      if(p.rank === 1){
+        // Rat swims into river
+        if(canCapture(p, grid[nr][nc], r, c, nr, nc)) moves.push({r:nr, c:nc});
+      } else if(p.rank === 6 || p.rank === 7){
+        // Lion & Tiger jump across river unless a Rat blocks the path
+        let blocked = false;
+        while(nr>=0 && nr<9 && nc>=0 && nc<7 && cellType(nr, nc) === 'river'){
+          if(grid[nr][nc] !== null){ blocked = true; break; }
+          nr += d.dr;
+          nc += d.dc;
+        }
+        if(!blocked && nr>=0 && nr<9 && nc>=0 && nc<7){
+          if(canCapture(p, grid[nr][nc], r, c, nr, nc)) moves.push({r:nr, c:nc});
+        }
+      }
+    } else {
+      if(canCapture(p, grid[nr][nc], r, c, nr, nc)) moves.push({r:nr, c:nc});
+    }
+  });
+  return moves;
+}
+
+function onCellClick(r, c){
+  if(gameOver) return;
+  if(gameMode === 'ai' && turn === 'blue') return;
+
+  const mv = validMoves.find(function(m){ return m.r===r && m.c===c; });
+  if(selected && mv){
+    executeMove(selected.r, selected.c, r, c);
+    return;
+  }
+
+  const p = grid[r][c];
+  if(p && p.side === turn){
+    selected = {r:r, c:c};
+    validMoves = getLegalMoves(r, c);
+    render();
+  } else {
+    selected = null;
+    validMoves = new Array();
+    render();
+  }
+}
+
+function executeMove(r1, c1, r2, c2){
+  historyStack.push({
+    grid: grid.map(function(row){ return row.map(function(cell){ return cell ? {side:cell.side, rank:cell.rank} : null; }); }),
+    turn: turn,
+    capByRed: capByRed.slice(),
+    capByBlue: capByBlue.slice()
+  });
+
+  const att = grid[r1][c1];
+  const def = grid[r2][c2];
+  grid[r2][c2] = att;
+  grid[r1][c1] = null;
+  selected = null;
+  validMoves = new Array();
+
+  const aInfo = ANIMALS[att.rank];
+  const sideZh = att.side === 'red' ? '红方' : '蓝方';
+  const sideEn = att.side === 'red' ? 'Red' : 'Blue';
+
+  if(def){
+    const dInfo = ANIMALS[def.rank];
+    if(att.side === 'red') capByRed.push(def);
+    else capByBlue.push(def);
+    document.getElementById('statusTxt').textContent = sideZh + aInfo.icon + aInfo.zh + ' 吃掉 ' + dInfo.icon + dInfo.zh + ' / ' + sideEn + ' ' + aInfo.en + ' eats ' + dInfo.en;
+    speak(sideZh + aInfo.zh + '吃' + dInfo.zh, sideEn + ' ' + aInfo.en + ' captures ' + dInfo.en);
+  } else {
+    document.getElementById('statusTxt').textContent = sideZh + aInfo.icon + aInfo.zh + ' 移动 / ' + sideEn + ' ' + aInfo.en + ' moves';
+  }
+
+  // Check Den Capture Win
+  const destType = cellType(r2, c2);
+  if((att.side === 'red' && destType === 'den-blue') || (att.side === 'blue' && destType === 'den-red')){
+    finishGame(att.side, sideZh + '攻入敌方兽穴获胜！/ ' + sideEn + ' enters enemy Den and wins!');
+    return;
+  }
+
+  turn = turn === 'red' ? 'blue' : 'red';
+
+  // Check if next player has any legal moves
+  let hasAnyMove = false;
+  for(let r=0; r<9; r++){
+    for(let c=0; c<7; c++){
+      if(grid[r][c] && grid[r][c].side === turn && getLegalMoves(r, c).length > 0){
+        hasAnyMove = true; break;
+      }
+    }
+    if(hasAnyMove) break;
+  }
+  if(!hasAnyMove){
+    const winner = turn === 'red' ? 'blue' : 'red';
+    const wZh = winner === 'red' ? '红方' : '蓝方';
+    const wEn = winner === 'red' ? 'Red' : 'Blue';
+    finishGame(winner, wZh + '困毙对手获胜！/ ' + wEn + ' wins by stalemate!');
+    return;
+  }
+
+  render();
+
+  if(gameMode === 'ai' && turn === 'blue' && !gameOver){
+    aiTimer = setTimeout(runAIMove, 450);
+  }
+}
+
+function runAIMove(){
+  let allMoves = new Array();
+  for(let r=0; r<9; r++){
+    for(let c=0; c<7; c++){
+      const p = grid[r][c];
+      if(p && p.side === 'blue'){
+        const mvs = getLegalMoves(r, c);
+        mvs.forEach(function(m){
+          let score = Math.random() * 5;
+          if(cellType(m.r, m.c) === 'den-red') score += 10000;
+          if(grid[m.r][m.c]) score += grid[m.r][m.c].rank * 30 + 20;
+          // Advance towards red den (8,3)
+          const oldDist = Math.abs(8 - r) + Math.abs(3 - c);
+          const newDist = Math.abs(8 - m.r) + Math.abs(3 - m.c);
+          score += (oldDist - newDist) * 4;
+          allMoves.push({ r1:r, c1:c, r2:m.r, c2:m.c, score:score });
+        });
+      }
+    }
+  }
+  if(allMoves.length === 0) return;
+  allMoves.sort(function(a,b){ return b.score - a.score; });
+  const best = allMoves[0];
+  executeMove(best.r1, best.c1, best.r2, best.c2);
+}
+
+function undoMove(){
+  if(historyStack.length === 0 || gameOver) return;
+  if(aiTimer) clearTimeout(aiTimer);
+  if(gameMode === 'ai' && historyStack.length >= 2){
+    historyStack.pop();
+  }
+  const prev = historyStack.pop();
+  grid = prev.grid;
+  turn = prev.turn;
+  capByRed = prev.capByRed;
+  capByBlue = prev.capByBlue;
+  selected = null;
+  validMoves = new Array();
+  render();
+}
+
+function finishGame(winner, msg){
+  gameOver = true;
+  render();
+  const wZh = winner === 'red' ? '红方获胜！' : '蓝方获胜！';
+  const wEn = winner === 'red' ? 'Red Wins!' : 'Blue Wins!';
+  speak(wZh, wEn);
+  document.getElementById('mTitle').innerHTML = '🏆 ' + wZh + '<br>' + wEn;
+  document.getElementById('mSub').textContent = msg;
+  document.getElementById('setupModal').style.display = 'flex';
+}
+
+function renderCapBar(elId, label, list){
+  const bar = document.getElementById(elId);
+  let html = '<span class="cap-lbl">' + label + '</span>';
+  list.slice().sort(function(a,b){ return b.rank - a.rank; }).forEach(function(p){
+    const info = ANIMALS[p.rank];
+    const cls = p.side === 'red' ? 'mini-red' : 'mini-blue';
+    html += '<div class="mini-piece ' + cls + '" title="' + info.zh + ' ' + info.en + '">' + info.icon + '</div>';
+  });
+  bar.innerHTML = html;
+}
+
+function render(){
+  const pill = document.getElementById('turnPill');
+  pill.textContent = turn === 'red' ? '红方走 Red' : '蓝方走 Blue';
+  pill.style.background = turn === 'red' ? '#b71c1c' : '#0d47a1';
+  pill.style.borderColor = turn === 'red' ? '#ef9a9a' : '#90caf9';
+
+  renderCapBar('capBlueBar', '蓝方战果 Blue:', capByBlue);
+  renderCapBar('capRedBar', '红方战果 Red:', capByRed);
+
+  const b = document.getElementById('board');
+  let html = '';
+  for(let r=0; r<9; r++){
+    for(let c=0; c<7; c++){
+      const t = cellType(r, c);
+      let cls = 'cell';
+      let bgTxt = '';
+      if(t === 'river'){ cls += ' river'; bgTxt = '小河<br>River'; }
+      else if(t === 'trap-blue' || t === 'trap-red'){ cls += ' trap'; bgTxt = '陷阱<br>Trap'; }
+      else if(t === 'den-blue'){ cls += ' den-blue'; bgTxt = '蓝兽穴<br>Den'; }
+      else if(t === 'den-red'){ cls += ' den-red'; bgTxt = '红兽穴<br>Den'; }
+
+      const isValid = validMoves.some(function(m){ return m.r===r && m.c===c; });
+      if(isValid){
+        cls += grid[r][c] ? ' valid-cap' : ' valid-move';
+      }
+
+      let pieceHtml = '';
+      const p = grid[r][c];
+      if(p){
+        const info = ANIMALS[p.rank];
+        const isSel = selected && selected.r===r && selected.c===c;
+        pieceHtml =
+          '<div class="piece ' + p.side + (isSel?' selected':'') + '">' +
+            '<span class="p-rank">' + info.rank + '</span>' +
+            '<span class="p-avatar">' + info.icon + '</span>' +
+            '<span class="p-name">' + info.zh + ' ' + info.en.slice(0,3) + '</span>' +
+          '</div>';
+      }
+
+      html += '<div class="' + cls + '" onclick="onCellClick(' + r + ',' + c + ')">' +
+                (p ? '' : '<span class="cell-bg-txt">' + bgTxt + '</span>') +
+                pieceHtml +
+              '</div>';
+    }
+  }
+  b.innerHTML = html;
+}
+
+document.getElementById('setupModal').style.display = 'flex';
+sizeBoard();
+</script>
+</body>
+</html>
