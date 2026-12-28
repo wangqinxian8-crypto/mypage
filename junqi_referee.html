@@ -1,0 +1,332 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="军棋裁判 Junqi">
+<title>军棋裁判 Junqi Referee</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif; background: #121212; color: #fff; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+  .player-zone { flex: 1; display: flex; flex-direction: column; padding: 10px 12px; position: relative; }
+  .blue-zone { background: #162436; transform: rotate(180deg); border-top: 2px solid #2b4c7e; }
+  .red-zone { background: #361616; border-top: 2px solid #7e2b2b; }
+  .zone-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .player-title { font-size: 16px; font-weight: bold; }
+  .blue-zone .player-title { color: #64b5f6; }
+  .red-zone .player-title { color: #e57373; }
+  .role-badge { font-size: 12px; padding: 3px 9px; border-radius: 12px; background: rgba(255,255,255,0.12); font-weight: bold; }
+  .role-atk { background: #ff9800; color: #000; }
+  .role-def { background: #4caf50; color: #fff; }
+  .pieces-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; flex: 1; }
+  .piece-btn { background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); border-radius: 10px; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 2px; cursor: pointer; }
+  .piece-btn:active { transform: scale(0.95); background: rgba(255,255,255,0.25); }
+  .piece-zh { font-size: 16px; font-weight: bold; line-height: 1.15; }
+  .piece-en { font-size: 10px; opacity: 0.85; line-height: 1.1; margin-top: 2px; }
+  .piece-special .piece-zh, .piece-special .piece-en { color: #ffd54f; }
+  .piece-special { border-color: rgba(255, 213, 79, 0.4); }
+  .locked-mask { position: absolute; inset: 0; background: rgba(15, 15, 15, 0.96); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 10; backdrop-filter: blur(6px); text-align: center; }
+  .locked-mask h2 { font-size: 20px; margin-bottom: 4px; color: #4caf50; }
+  .locked-mask p { font-size: 14px; color: #81c784; margin-bottom: 14px; }
+  .reselect-btn { padding: 8px 18px; border-radius: 20px; border: 1px solid #666; background: transparent; color: #ccc; font-size: 13px; }
+  .center-bar { height: 76px; background: #1e1e1e; display: flex; align-items: center; justify-content: space-between; padding: 0 10px; border-top: 1px solid #333; border-bottom: 1px solid #333; z-index: 20; gap: 8px; }
+  .btn-main { flex: 1; height: 52px; border-radius: 12px; border: none; font-size: 14px; font-weight: bold; color: #fff; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.25; }
+  .btn-judge { background: #e65100; }
+  .btn-judge:disabled { background: #333; color: #777; }
+  .btn-swap { width: 116px; height: 52px; border-radius: 12px; border: 1px solid #555; background: #2c2c2c; color: #eee; font-size: 11px; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.25; }
+  .result-modal { position: fixed; inset: 0; background: rgba(0,0,0,0.88); display: none; flex-direction: column; align-items: center; justify-content: center; z-index: 100; padding: 24px; text-align: center; }
+  .result-card { background: #222; border: 2px solid #555; border-radius: 20px; padding: 26px 18px; width: 100%; max-width: 350px; }
+  .result-title { font-size: 22px; font-weight: 900; margin-bottom: 10px; color: #ffca28; line-height: 1.35; white-space: pre-line; }
+  .result-sub { font-size: 14px; color: #ddd; margin-bottom: 16px; line-height: 1.5; white-space: pre-line; }
+  .siling-alert { background: #b71c1c; color: #fff; padding: 10px; border-radius: 10px; font-weight: bold; font-size: 13px; margin-bottom: 18px; line-height: 1.45; white-space: pre-line; animation: pulse 1s infinite; }
+  @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.03); } }
+  .btn-next { width: 100%; height: 52px; border-radius: 12px; border: none; background: #2e7d32; color: #fff; font-size: 14px; font-weight: bold; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.25; }
+</style>
+</head>
+<body>
+
+  <div class="player-zone blue-zone" id="blueZone">
+    <div class="zone-header">
+      <span class="player-title">蓝方 Blue</span>
+      <span class="role-badge" id="blueRole">防守方 Defender</span>
+    </div>
+    <div class="pieces-grid" id="blueGrid"></div>
+    <div class="locked-mask" id="blueMask" style="display:none;">
+      <h2>✔ 蓝方已暗选</h2>
+      <p>Blue Side Ready</p>
+      <button class="reselect-btn" onclick="resetPlayer('blue')">重选 Reselect</button>
+    </div>
+  </div>
+
+  <div class="center-bar">
+    <button class="btn-swap" onclick="swapAttacker()">
+      <span>切换攻守 Swap</span>
+      <span id="atkIndicator" style="color:#e57373; font-weight:bold;">红攻 Red Atk</span>
+    </button>
+    <button class="btn-main btn-judge" id="judgeBtn" disabled onclick="judgeBattle()">
+      <span id="judgeZh">双方请选棋</span>
+      <span id="judgeEn" style="font-size:11px; font-weight:normal;">Select Pieces</span>
+    </button>
+  </div>
+
+  <div class="player-zone red-zone" id="redZone">
+    <div class="zone-header">
+      <span class="player-title">红方 Red</span>
+      <span class="role-badge role-atk" id="redRole">进攻方 Attacker</span>
+    </div>
+    <div class="pieces-grid" id="redGrid"></div>
+    <div class="locked-mask" id="redMask" style="display:none;">
+      <h2>✔ 红方已暗选</h2>
+      <p>Red Side Ready</p>
+      <button class="reselect-btn" onclick="resetPlayer('red')">重选 Reselect</button>
+    </div>
+  </div>
+
+  <div class="result-modal" id="resultModal">
+    <div class="result-card">
+      <div class="result-title" id="resTitle"></div>
+      <div class="result-sub" id="resSub"></div>
+      <div class="siling-alert" id="silingAlert" style="display:none;"></div>
+      <button class="btn-next" onclick="nextRound()">
+        <span>下一回合（自动换边）</span>
+        <span style="font-size:11px; font-weight:normal;">Next Round (Auto Swap)</span>
+      </button>
+    </div>
+  </div>
+
+<script>
+  const PIECES = [
+    { id: 'marshal', zh: '司令', en: 'Marshal', rank: 9 },
+    { id: 'general', zh: '军长', en: 'General', rank: 8 },
+    { id: 'lt_gen', zh: '师长', en: 'Lt. Gen', rank: 7 },
+    { id: 'maj_gen', zh: '旅长', en: 'Maj. Gen', rank: 6 },
+    { id: 'brigadier', zh: '团长', en: 'Brigadier', rank: 5 },
+    { id: 'colonel', zh: '营长', en: 'Colonel', rank: 4 },
+    { id: 'major', zh: '连长', en: 'Major', rank: 3 },
+    { id: 'captain', zh: '排长', en: 'Captain', rank: 2 },
+    { id: 'engineer', zh: '工兵', en: 'Engineer', rank: 1, special: true },
+    { id: 'bomb', zh: '炸弹', en: 'Bomb', rank: 0, special: true },
+    { id: 'landmine', zh: '地雷', en: 'Landmine', rank: -1, special: true },
+    { id: 'flag', zh: '军旗', en: 'Flag', rank: -2, special: true }
+  ];
+
+  let attacker = 'red';
+  let selection = { red: null, blue: null };
+
+  function init() {
+    ['red', 'blue'].forEach(side => {
+      const grid = document.getElementById(side + 'Grid');
+      grid.innerHTML = '';
+      PIECES.forEach(p => {
+        const btn = document.createElement('button');
+        btn.className = 'piece-btn' + (p.special ? ' piece-special' : '');
+        const sZh = document.createElement('span');
+        sZh.className = 'piece-zh';
+        sZh.textContent = p.zh;
+        const sEn = document.createElement('span');
+        sEn.className = 'piece-en';
+        sEn.textContent = p.en;
+        btn.appendChild(sZh);
+        btn.appendChild(sEn);
+        btn.onclick = () => selectPiece(side, p);
+        grid.appendChild(btn);
+      });
+    });
+    updateRoleUI();
+  }
+
+  function updateRoleUI() {
+    const redRole = document.getElementById('redRole');
+    const blueRole = document.getElementById('blueRole');
+    const atkInd = document.getElementById('atkIndicator');
+    if (attacker === 'red') {
+      redRole.textContent = '进攻方 Attacker';
+      redRole.className = 'role-badge role-atk';
+      blueRole.textContent = '防守方 Defender';
+      blueRole.className = 'role-badge role-def';
+      atkInd.textContent = '红攻 Red Atk';
+      atkInd.style.color = '#e57373';
+    } else {
+      blueRole.textContent = '进攻方 Attacker';
+      blueRole.className = 'role-badge role-atk';
+      redRole.textContent = '防守方 Defender';
+      redRole.className = 'role-badge role-def';
+      atkInd.textContent = '蓝攻 Blue Atk';
+      atkInd.style.color = '#64b5f6';
+    }
+  }
+
+  function swapAttacker() {
+    attacker = attacker === 'red' ? 'blue' : 'red';
+    updateRoleUI();
+  }
+
+  function selectPiece(side, piece) {
+    if ('speechSynthesis' in window) { window.speechSynthesis.getVoices(); }
+    selection[side] = piece;
+    document.getElementById(side + 'Mask').style.display = 'flex';
+    updateJudgeBtn();
+  }
+
+  function resetPlayer(side) {
+    selection[side] = null;
+    document.getElementById(side + 'Mask').style.display = 'none';
+    updateJudgeBtn();
+  }
+
+  function updateJudgeBtn() {
+    const btn = document.getElementById('judgeBtn');
+    const jZh = document.getElementById('judgeZh');
+    const jEn = document.getElementById('judgeEn');
+    if (selection.red && selection.blue) {
+      btn.disabled = false;
+      jZh.textContent = '公布胜负并播报';
+      jEn.textContent = 'Reveal & Announce';
+    } else {
+      btn.disabled = true;
+      if (selection.red) {
+        jZh.textContent = '等待蓝方选棋...';
+        jEn.textContent = 'Waiting for Blue...';
+      } else if (selection.blue) {
+        jZh.textContent = '等待红方选棋...';
+        jEn.textContent = 'Waiting for Red...';
+      } else {
+        jZh.textContent = '双方请选棋';
+        jEn.textContent = 'Select Pieces';
+      }
+    }
+  }
+
+  function speakBilingual(zhText, enText) {
+    if (!('speechSynthesis' in window)) return;
+    window.speechSynthesis.cancel();
+    const msgZh = new SpeechSynthesisUtterance(zhText);
+    msgZh.lang = 'zh-CN';
+    msgZh.rate = 1.05;
+    const msgEn = new SpeechSynthesisUtterance(enText);
+    msgEn.lang = 'en-US';
+    msgEn.rate = 1.0;
+    window.speechSynthesis.speak(msgZh);
+    window.speechSynthesis.speak(msgEn);
+  }
+
+  function judgeBattle() {
+    const defender = attacker === 'red' ? 'blue' : 'red';
+    const atkP = selection[attacker];
+    const defP = selection[defender];
+    const atkZh = attacker === 'red' ? '红方' : '蓝方';
+    const defZh = defender === 'red' ? '红方' : '蓝方';
+    const atkEn = attacker === 'red' ? 'Red' : 'Blue';
+    const defEn = defender === 'red' ? 'Red' : 'Blue';
+
+    let titleText = '';
+    let subText = '';
+    let voiceZh = '';
+    let voiceEn = '';
+    let deadSides = [];
+    let isInvalid = false;
+
+    if (atkP.id === 'landmine' || atkP.id === 'flag') {
+      titleText = '无效操作\nInvalid Move';
+      subText = '地雷和军旗不能主动进攻，请重选\nLandmines and Flags cannot attack.';
+      voiceZh = '无效操作，请重新选棋';
+      voiceEn = 'Invalid move. Please reselect.';
+      isInvalid = true;
+    } else if (atkP.id === 'bomb' && defP.id === 'flag') {
+      titleText = '规则禁止\nRule Violation';
+      subText = '炸弹不能炸军旗！请撤回或重选\nA Bomb cannot capture the Flag!';
+      voiceZh = '炸弹不能炸军旗，操作无效';
+      voiceEn = 'Rule violation. A bomb cannot capture the flag.';
+      isInvalid = true;
+    } else if (defP.id === 'flag') {
+      titleText = `${atkZh}获胜！\n${atkEn} Wins the Game!`;
+      subText = `${atkZh}扛走军旗，本局结束！\n${atkEn} captured the Flag! Game Over.`;
+      voiceZh = `${atkZh}扛走军旗，游戏结束`;
+      voiceEn = `${atkEn} captured the flag. Game over.`;
+    } else if (atkP.id === 'bomb' || defP.id === 'bomb') {
+      titleText = '同归于尽\nMutual Destruction';
+      subText = '双方棋子同时撤下棋盘\nBoth pieces are removed from the board.';
+      voiceZh = '同归于尽';
+      voiceEn = 'Mutual destruction.';
+      deadSides.push(attacker, defender);
+    } else if (defP.id === 'landmine') {
+      if (atkP.id === 'engineer') {
+        titleText = '进攻方胜\nAttacker Wins';
+        subText = `${atkZh}排除障碍，${defZh}棋子撤下\n${atkEn} cleared the obstacle. ${defEn}'s piece is removed.`;
+        voiceZh = '进攻方胜';
+        voiceEn = 'Attacker wins.';
+        deadSides.push(defender);
+      } else {
+        titleText = '同归于尽\nMutual Destruction';
+        subText = '双方棋子同时撤下棋盘\nBoth pieces are removed from the board.';
+        voiceZh = '同归于尽';
+        voiceEn = 'Mutual destruction.';
+        deadSides.push(attacker, defender);
+      }
+    } else {
+      if (atkP.rank > defP.rank) {
+        titleText = '进攻方胜\nAttacker Wins';
+        subText = `${defZh}棋子阵亡撤下\n${defEn}'s piece is eliminated.`;
+        voiceZh = '进攻方胜';
+        voiceEn = 'Attacker wins.';
+        deadSides.push(defender);
+      } else if (atkP.rank < defP.rank) {
+        titleText = '防守方胜\nDefender Wins';
+        subText = `${atkZh}棋子阵亡撤下\n${atkEn}'s piece is eliminated.`;
+        voiceZh = '防守方胜';
+        voiceEn = 'Defender wins.';
+        deadSides.push(attacker);
+      } else {
+        titleText = '同归于尽\nMutual Destruction';
+        subText = '双方棋子同时撤下棋盘\nBoth pieces are removed from the board.';
+        voiceZh = '同归于尽';
+        voiceEn = 'Mutual destruction.';
+        deadSides.push(attacker, defender);
+      }
+    }
+
+    let alertZh = [];
+    let alertEn = [];
+    if (deadSides.includes('red') && selection.red.id === 'marshal') {
+      alertZh.push('红方司令阵亡，请亮军旗！');
+      alertEn.push('Red Marshal eliminated! Reveal Red Flag!');
+    }
+    if (deadSides.includes('blue') && selection.blue.id === 'marshal') {
+      alertZh.push('蓝方司令阵亡，请亮军旗！');
+      alertEn.push('Blue Marshal eliminated! Reveal Blue Flag!');
+    }
+
+    const alertBox = document.getElementById('silingAlert');
+    if (alertZh.length > 0) {
+      alertBox.textContent = `⚠️ ${alertZh.join(' ')}\n${alertEn.join(' ')}`;
+      alertBox.style.display = 'block';
+      voiceZh += '。注意，' + alertZh.join(' ');
+      voiceEn += ' Attention: ' + alertEn.join(' ');
+    } else {
+      alertBox.style.display = 'none';
+    }
+
+    document.getElementById('resTitle').textContent = titleText;
+    document.getElementById('resSub').textContent = subText;
+    document.getElementById('resultModal').dataset.invalid = isInvalid ? '1' : '0';
+    document.getElementById('resultModal').style.display = 'flex';
+    speakBilingual(voiceZh, voiceEn);
+  }
+
+  function nextRound() {
+    const modal = document.getElementById('resultModal');
+    const isInvalid = modal.dataset.invalid === '1';
+    modal.style.display = 'none';
+    resetPlayer('red');
+    resetPlayer('blue');
+    if (!isInvalid) {
+      swapAttacker();
+    }
+  }
+
+  init();
+</script>
+</body>
+</html>
