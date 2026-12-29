@@ -1,0 +1,1007 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>军棋双人联机大盘 · JunQi 2P</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none}
+html,body{width:100%;height:100%;overflow:hidden;background:#1e140c;color:#f5ebd6;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+#app{display:flex;flex-direction:column;width:100%;height:100%;max-width:520px;margin:0 auto;background:#261910}
+#topbar{display:flex;align-items:center;gap:4px;padding:4px 5px;background:#180f08;border-bottom:1px solid #4a331d;flex-shrink:0}
+.tbtn{background:#3a2616;color:#f5ebd6;border:1px solid #6b4c30;border-radius:5px;padding:4px 6px;font-size:10.5px;font-weight:700;cursor:pointer;white-space:nowrap;line-height:1.1}
+.tbtn:active{transform:scale(.95)}
+#status-pill{flex:1;min-width:0;text-align:center;font-size:10.5px;font-weight:700;padding:4px 5px;border-radius:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:#444;color:#fff;border:1px solid rgba(255,255,255,.2)}
+.st-red{background:#9e1f1f!important;color:#fff!important}
+.st-blue{background:#1b4f9c!important;color:#fff!important}
+.st-neutral{background:#4d3822!important;color:#f7d996!important}
+#board-area{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:4px;position:relative;overflow:hidden}
+#board-wrap{position:relative;aspect-ratio:5/12;height:100%;max-height:100%;max-width:100%;background:radial-gradient(circle at center,#ead4a5 0%,#d5b57c 100%);border:2px solid #5c3c1e;border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.6)}
+#grid-svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
+#nodes-layer,#pieces-layer,#fx-layer{position:absolute;inset:0;width:100%;height:100%}
+#nodes-layer{z-index:2}
+#pieces-layer{z-index:3;pointer-events:none}
+#fx-layer{z-index:4;pointer-events:none}
+.node{position:absolute;transform:translate(-50%,-50%);display:flex;align-items:center;justify-content:center;cursor:pointer}
+.node.post{width:16.2%;height:5.3%;background:#f4e6c8;border:1.5px solid #5c3c1e;border-radius:4px;box-shadow:inset 0 0 3px rgba(0,0,0,.15)}
+.node.camp{width:15.2%;height:6.3%;background:#e8f2e6;border:2px solid #2e6b34;border-radius:50%;font-size:8.5px;color:#2e6b34;font-weight:700}
+.node.hq{width:16.8%;height:5.6%;background:#f7dfb0;border:2px solid #963814;border-radius:6px;font-size:8px;color:#8a2c0c;font-weight:800;text-align:center;line-height:1.05}
+.node.last-red{outline:2.5px dashed #ff3b3b;outline-offset:2px;z-index:2}
+.node.last-blue{outline:2.5px dashed #3ba4ff;outline-offset:2px;z-index:2}
+.valid-move::after{content:"";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:14px;height:14px;border-radius:50%;background:#18c948;border:2px solid #fff;box-shadow:0 0 6px rgba(0,0,0,.7);z-index:10;pointer-events:none}
+.piece{position:absolute;transform:translate(-50%,-50%);width:16.8%;height:5.6%;border-radius:5px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:800;box-shadow:0 2px 4px rgba(0,0,0,.55);transition:top .15s linear,left .15s linear,transform .12s;pointer-events:auto;cursor:pointer}
+.piece.red{background:linear-gradient(180deg,#d12c2c,#961717);border:1.5px solid #ff9e9e;color:#fff}
+.piece.blue{background:linear-gradient(180deg,#2563c4,#143d82);border:1.5px solid #9ecbff;color:#fff}
+.piece.hidden-p{background:linear-gradient(180deg,#52463a,#332a22);border:1.5px solid #9e8a74;color:#d6c7b2}
+.piece.hidden-p.blue{background:linear-gradient(180deg,#24487a,#162d4f);border-color:#6ea3e8}
+.piece.hidden-p.red{background:linear-gradient(180deg,#7a2424,#4f1616);border-color:#e86e6e}
+.piece.selected{transform:translate(-50%,-50%) scale(1.12);box-shadow:0 0 0 2.5px #ffe600,0 4px 10px rgba(0,0,0,.8);z-index:8}
+.piece.flag-revealed{box-shadow:0 0 0 2.5px #ffd700,0 0 12px #ffae00;animation:pulseFlag 1s infinite alternate}
+@keyframes pulseFlag{from{transform:translate(-50%,-50%) scale(1)}to{transform:translate(-50%,-50%) scale(1.08)}}
+.pname{font-size:12px;line-height:1.05;letter-spacing:.5px}
+.pbadge{font-size:8px;line-height:1;margin-top:1px;color:#fff;display:flex;align-items:center;justify-content:center;height:10px}
+.valid-attack::after{content:"";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:14px;height:14px;border-radius:50%;background:#ff1e1e;border:2px solid #fff;box-shadow:0 0 8px rgba(255,0,0,.9);z-index:12;pointer-events:none;animation:atkPulse .7s infinite alternate}
+@keyframes atkPulse{from{transform:translate(-50%,-50%) scale(.92)}to{transform:translate(-50%,-50%) scale(1.15)}}
+.trail-dot{position:absolute;transform:translate(-50%,-50%);width:10px;height:10px;border-radius:50%;background:#ffd000;box-shadow:0 0 8px #ff9900;opacity:.9;transition:opacity .6s}
+.boom{position:absolute;transform:translate(-50%,-50%);font-size:22px;animation:boomAnim .55s forwards}
+@keyframes boomAnim{0%{transform:translate(-50%,-50%) scale(.4);opacity:1}100%{transform:translate(-50%,-50%) scale(1.6);opacity:0}}
+#botbar{display:none;align-items:center;justify-content:space-between;gap:5px;padding:4px 6px;background:#180f08;border-top:1px solid #4a331d;flex-shrink:0}
+#botbar.show{display:flex}
+.bbtn{flex:1;padding:5px 4px;border-radius:5px;font-size:10.5px;font-weight:700;cursor:pointer;border:1px solid #6b4c30;background:#3a2616;color:#f5ebd6;text-align:center;white-space:nowrap}
+.bbtn.start{background:#1d8a3a;border-color:#4cd970;color:#fff}
+.bbtn:active{transform:scale(.96)}
+#toast{position:fixed;top:44px;left:50%;transform:translateX(-50%);background:rgba(20,12,6,.94);color:#ffd875;border:1px solid #b58338;padding:6px 12px;border-radius:6px;font-size:11.5px;font-weight:700;z-index:100;pointer-events:none;opacity:0;transition:opacity .2s;text-align:center;max-width:90%}
+#toast.show{opacity:1}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.78);display:none;align-items:center;justify-content:center;z-index:50;padding:12px}
+.modal.show{display:flex}
+.mbox{background:#2b1c10;border:2px solid #8a6032;border-radius:10px;padding:14px;width:100%;max-width:340px;color:#f5ebd6;box-shadow:0 10px 30px rgba(0,0,0,.8)}
+.mtitle{font-size:15px;font-weight:800;text-align:center;color:#ffd875;margin-bottom:10px}
+.mgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mbtn{background:#422b18;border:1.5px solid #8a6032;color:#fff;border-radius:8px;padding:11px 6px;font-size:12px;font-weight:800;cursor:pointer;text-align:center;line-height:1.3}
+.mbtn:active{transform:scale(.96)}
+.mbtn.primary{background:#9e2424;border-color:#ff8a8a}
+.mbtn.online{background:#1b4f9c;border-color:#82b7ff}
+.slot-row{display:flex;gap:6px;margin-top:6px}
+.sbtn{flex:1;padding:7px 4px;border-radius:6px;font-size:11px;font-weight:700;border:1px solid #6b4c30;background:#3a2616;color:#fff;cursor:pointer;transition:transform .1s,background .15s}
+.sbtn:active{transform:scale(.93);background:#2563c4}
+.lbtn{flex:1;padding:7px 4px;border-radius:6px;font-size:11px;font-weight:700;border:1px dashed #555;background:#262626;color:#777;cursor:not-allowed}
+.lbtn.has-data{border:1.5px solid #4cd970;background:#1b7a34;color:#fff;cursor:pointer;box-shadow:0 2px 5px rgba(0,0,0,.4)}
+.lbtn.has-data:active{transform:scale(.93)}
+.dead-list{display:flex;flex-wrap:wrap;gap:6px;max-height:220px;overflow-y:auto;margin:8px 0;justify-content:center}
+.dead-chip{padding:4px 7px;border-radius:5px;font-size:11px;font-weight:700;display:flex;align-items:center;gap:4px;border:1px solid rgba(255,255,255,.3)}
+.dead-chip.red{background:#8c1d1d}
+.dead-chip.blue{background:#19468a}
+.rinput{width:100%;padding:9px;font-size:18px;font-weight:800;text-align:center;letter-spacing:4px;border-radius:6px;border:1.5px solid #8a6032;background:#1a1008;color:#ffd875;margin:8px 0}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="topbar">
+    <button class="tbtn" id="btn-new">🔄 新局 New</button>
+    <button class="tbtn" id="btn-dead">💀 阵亡 Dead</button>
+    <button class="tbtn" id="btn-snd">🔊 音效 On</button>
+    <div id="status-pill" class="st-neutral">请选择模式 Select Mode</div>
+  </div>
+  <div id="board-area">
+    <div id="board-wrap">
+      <svg id="grid-svg" viewBox="0 0 500 1200" preserveAspectRatio="none"></svg>
+      <div id="nodes-layer"></div>
+      <div id="pieces-layer"></div>
+      <div id="fx-layer"></div>
+    </div>
+  </div>
+  <div id="botbar">
+    <button class="bbtn" id="btn-store">📋 阵型存储 Storage</button>
+    <button class="bbtn" id="btn-first">先手:红 First:Red</button>
+    <button class="bbtn start" id="btn-start">✔ 开战 Start</button>
+  </div>
+</div>
+<div id="toast"></div>
+
+<!-- 开屏4按钮模式选择 -->
+<div class="modal show" id="modal-mode">
+  <div class="mbox">
+    <div class="mtitle">⚔️ 军棋 · 选择模式 Select Mode</div>
+    <div class="mgrid">
+      <button class="mbtn primary" id="m-ai">🤖 人机对战<br><small>vs AI</small></button>
+      <button class="mbtn" id="m-pvp">👥 同屏双人<br><small>Pass &amp; Play</small></button>
+      <button class="mbtn online" id="m-host">🌐 联机建房<br><small>Host Room</small></button>
+      <button class="mbtn online" id="m-join">🔗 加入联机<br><small>Join Room</small></button>
+    </div>
+  </div>
+</div>
+
+<!-- 独立联机房间弹窗 -->
+<div class="modal" id="modal-online">
+  <div class="mbox">
+    <div class="mtitle" id="on-title">🌐 联机房间 Online Room</div>
+    <div id="on-body" style="text-align:center;font-size:12px;line-height:1.5"></div>
+    <div style="margin-top:10px;display:flex;gap:8px">
+      <button class="mbtn" style="flex:1;padding:8px" id="on-cancel">取消 Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- 阵型存储弹窗 -->
+<div class="modal" id="modal-store">
+  <div class="mbox">
+    <div class="mtitle">📋 阵型存储 Formation Storage</div>
+    <button class="mbtn primary" style="width:100%;padding:8px;margin-bottom:8px" id="btn-rand">🎲 随机合法布阵 Random Legal Setup</button>
+    <div id="slots-box"></div>
+    <button class="mbtn" style="width:100%;padding:7px;margin-top:10px" id="store-close">关闭 Close</button>
+  </div>
+</div>
+
+<!-- 阵亡清单弹窗 -->
+<div class="modal" id="modal-dead">
+  <div class="mbox">
+    <div class="mtitle">💀 己方阵亡 My Fallen Pieces</div>
+    <div class="dead-list" id="dead-list"></div>
+    <button class="mbtn" style="width:100%;padding:7px" id="dead-close">关闭 Close</button>
+  </div>
+</div>
+
+<!-- 交接 / 结算弹窗 -->
+<div class="modal" id="modal-msg">
+  <div class="mbox" style="text-align:center">
+    <div class="mtitle" id="msg-title">提示 Notice</div>
+    <div id="msg-text" style="font-size:13px;margin:10px 0;line-height:1.5"></div>
+    <button class="mbtn primary" style="width:100%;padding:9px" id="msg-ok">确定 OK</button>
+  </div>
+</div>
+
+<script>
+// 1. 预定义棋盘拓扑：5列(0..4) x 12行(0..11) = 60点
+const COLS=5,ROWS=12;
+const CAMPS=new Set(['1,2','3,2','2,3','1,4','3,4','1,7','3,7','2,8','1,9','3,9']);
+const HQS=new Set(['1,0','3,0','1,11','3,11']);
+const key=(c,r)=>c+','+r;
+const parseKey=k=>k.split(',').map(Number);
+
+// 2. 预定义所有公路与铁路连接（精确无误）
+const EDGES=new Map(); // k -> Map(nk -> isRail)
+function addEdge(c1,r1,c2,r2,rail){
+  const a=key(c1,r1),b=key(c2,r2);
+  if(!EDGES.has(a))EDGES.set(a,new Map());
+  if(!EDGES.has(b))EDGES.set(b,new Map());
+  EDGES.get(a).set(b,rail);
+  EDGES.get(b).set(a,rail);
+}
+// 横向连线
+for(let r=0;r<ROWS;r++){
+  const rail=(r===1||r===5||r===6||r===10);
+  for(let c=0;c<COLS-1;c++) addEdge(c,r,c+1,r,rail);
+}
+// 纵向连线（山界 r=5<->6 仅 c=0,2,4 连通；铁路仅在 c=0,4 的 r=1..10 及 c=2 的 r=5<->6）
+for(let c=0;c<COLS;c++){
+  for(let r=0;r<ROWS-1;r++){
+    if(r===5 && (c===1||c===3)) continue; // 山界阻断
+    let rail=false;
+    if((c===0||c===4) && r>=1 && r<=9) rail=true; // (c0,r1..r10) 与 (c4,r1..r10) 连续铁轨
+    if(c===2 && r===5) rail=true; // 中路过山界铁轨
+    addEdge(c,r,c,r+1,rail);
+  }
+}
+// 10个行营四向斜线（均为普通公路）
+CAMPS.forEach(ck=>{
+  const [c,r]=parseKey(ck);
+  [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([dc,dr])=>{
+    addEdge(c,r,c+dc,r+dr,false);
+  });
+});
+
+// 3. 棋子定义（每方严格25枚）与纯白军衔徽标
+const PIECE_DEFS=[
+  {id:'MARSHAL',name:'司令',rank:10,cnt:1},
+  {id:'GENERAL',name:'军长',rank:9,cnt:1},
+  {id:'MAJOR',name:'师长',rank:8,cnt:2},
+  {id:'BRIG',name:'旅长',rank:7,cnt:2},
+  {id:'COL',name:'团长',rank:6,cnt:2},
+  {id:'BATT',name:'营长',rank:5,cnt:2},
+  {id:'CAPT',name:'连长',rank:4,cnt:3},
+  {id:'LIEUT',name:'排长',rank:3,cnt:3},
+  {id:'SAPPER',name:'工兵',rank:2,cnt:3},
+  {id:'BOMB',name:'炸弹',rank:0,cnt:2},
+  {id:'MINE',name:'地雷',rank:0,cnt:3},
+  {id:'FLAG',name:'军旗',rank:0,cnt:1}
+];
+function badgeSVG(id){
+  switch(id){
+    case 'MARSHAL':return '★★★★';
+    case 'GENERAL':return '★★★';
+    case 'MAJOR':return '★★';
+    case 'BRIG':return '★';
+    case 'COL':return '▲▲▲▲';
+    case 'BATT':return '▲▲▲';
+    case 'CAPT':return '▲▲';
+    case 'LIEUT':return '▲';
+    case 'SAPPER':return `<svg width="11" height="10" viewBox="0 0 16 16" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"><path d="M3 13L13 3M4 3l9 10"/><path d="M2 5l3-3M11 2l3 3" stroke-width="2.2"/></svg>`;
+    case 'BOMB':return `<svg width="11" height="10" viewBox="0 0 16 16" fill="#fff"><circle cx="7" cy="9.5" r="4.8"/><path d="M10.5 5.5L12.5 3.5" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/><circle cx="13.5" cy="2.5" r="1.2"/></svg>`;
+    case 'MINE':return '✸';
+    case 'FLAG':return '⚑';
+  }
+}
+
+// 4. 游戏状态
+let state={
+  mode:'ai', // ai, pvp, online
+  mySide:'red', // online时使用: red 或 blue
+  phase:'mode', // mode, setup, play, over
+  turn:'red',
+  firstSide:'red',
+  setupSide:'red',
+  board:new Map(), // key -> {side,id,name,rank,uid}
+  selected:null,
+  validMoves:new Set(),
+  validAttacks:new Set(),
+  lastMove:{red:null,blue:null},
+  revealedFlags:{red:false,blue:false},
+  dead:{red:[],blue:[]},
+  sound:true,
+  busy:false,
+  peer:null,conn:null,roomCode:''
+};
+
+// 音效合成
+const actx=new (window.AudioContext||window.webkitAudioContext)();
+function beep(freq,dur=0.08,type='sine'){
+  if(!state.sound)return;
+  try{
+    if(actx.state==='suspended')actx.resume();
+    const o=actx.createOscillator(),g=actx.createGain();
+    o.type=type;o.frequency.value=freq;
+    g.gain.setValueAtTime(0.12,actx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001,actx.currentTime+dur);
+    o.connect(g);g.connect(actx.destination);o.start();o.stop(actx.currentTime+dur);
+  }catch(e){}
+}
+
+let toastTimer=null;
+function showToast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg;t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>t.classList.remove('show'),2200);
+}
+
+// 5. 绘制底层棋盘与节点
+function drawBoardBase(){
+  const svg=document.getElementById('grid-svg');
+  const nl=document.getElementById('nodes-layer');
+  svg.innerHTML='';nl.innerHTML='';
+  const drawn=new Set();
+  EDGES.forEach((nbrs,a)=>{
+    const [c1,r1]=parseKey(a);
+    const x1=(c1+0.5)*100,y1=(r1+0.5)*100;
+    nbrs.forEach((rail,b)=>{
+      const ek=a<b?a+'|'+b:b+'|'+a;
+      if(drawn.has(ek))return;
+      drawn.add(ek);
+      const [c2,r2]=parseKey(b);
+      const x2=(c2+0.5)*100,y2=(r2+0.5)*100;
+      const line=document.createElementNS('http://www.w3.org/2000/svg','line');
+      line.setAttribute('x1',x1);line.setAttribute('y1',y1);
+      line.setAttribute('x2',x2);line.setAttribute('y2',y2);
+      if(rail){
+        line.setAttribute('stroke','#2b1d0e');line.setAttribute('stroke-width','7');
+        svg.appendChild(line);
+        const dash=document.createElementNS('http://www.w3.org/2000/svg','line');
+        dash.setAttribute('x1',x1);dash.setAttribute('y1',y1);
+        dash.setAttribute('x2',x2);dash.setAttribute('y2',y2);
+        dash.setAttribute('stroke','#fff');dash.setAttribute('stroke-width','3');
+        dash.setAttribute('stroke-dasharray','8,8');
+        svg.appendChild(dash);
+      }else{
+        line.setAttribute('stroke','#5c3c1e');line.setAttribute('stroke-width','3');
+        svg.appendChild(line);
+      }
+    });
+  });
+  // 山界标注
+  [1,3].forEach(c=>{
+    const txt=document.createElementNS('http://www.w3.org/2000/svg','text');
+    txt.setAttribute('x',(c+0.5)*100);txt.setAttribute('y',605);
+    txt.setAttribute('text-anchor','middle');txt.setAttribute('font-size','24');
+    txt.setAttribute('font-weight','bold');txt.setAttribute('fill','#6b4420');
+    txt.textContent=c===1?'山 界':'FRONT';
+    svg.appendChild(txt);
+  });
+
+  // 节点DOM
+  for(let r=0;r<ROWS;r++){
+    for(let c=0;c<COLS;c++){
+      const k=key(c,r);
+      const disp=viewCoord(c,r);
+      const div=document.createElement('div');
+      div.dataset.key=k;
+      div.style.left=((disp.c+0.5)*20)+'%';
+      div.style.top=((disp.r+0.5)*(100/12))+'%';
+      if(CAMPS.has(k)){div.className='node camp';div.textContent='行营';}
+      else if(HQS.has(k)){div.className='node hq';div.innerHTML='大本营<br>HQ';}
+      else{div.className='node post';}
+      div.onclick=()=>onNodeClick(k);
+      nl.appendChild(div);
+    }
+  }
+}
+
+function viewCoord(c,r){
+  if(state.mode==='online' && state.mySide==='blue'){
+    return {c:4-c,r:11-r};
+  }
+  return {c,r};
+}
+
+// 6. 布阵规则校验
+function isValidPlacement(side,k,pieceId){
+  const [c,r]=parseKey(k);
+  if(CAMPS.has(k))return {ok:false,msg:'行营不可布子 / Cannot place in Camp'};
+  if(side==='red' && r<6)return {ok:false,msg:'只能布在己方区域 / Own territory only'};
+  if(side==='blue' && r>5)return {ok:false,msg:'只能布在己方区域 / Own territory only'};
+  if(pieceId==='FLAG' && !HQS.has(k))return {ok:false,msg:'军旗只能放在大本营 / Flag must be in HQ'};
+  if(pieceId==='MINE'){
+    if(side==='red' && r<10)return {ok:false,msg:'地雷只能放最后两排 / Mines in back 2 rows only'};
+    if(side==='blue' && r>1)return {ok:false,msg:'地雷只能放最后两排 / Mines in back 2 rows only'};
+  }
+  if(pieceId==='BOMB'){
+    if(side==='red' && r===6)return {ok:false,msg:'炸弹不能放第一排 / Bombs cannot be in front row'};
+    if(side==='blue' && r===5)return {ok:false,msg:'炸弹不能放第一排 / Bombs cannot be in front row'};
+  }
+  return {ok:true};
+}
+
+function generateRandomSide(side){
+  // 清空该半区
+  for(let r=(side==='red'?6:0);r<=(side==='red'?11:5);r++){
+    for(let c=0;c<COLS;c++) state.board.delete(key(c,r));
+  }
+  const hqList=side==='red'?['1,11','3,11']:['1,0','3,0'];
+  const backRows=side==='red'?[10,11]:[0,1];
+  const frontRow=side==='red'?6:5;
+
+  const allSlots=[];
+  for(let r=(side==='red'?6:0);r<=(side==='red'?11:5);r++){
+    for(let c=0;c<COLS;c++){
+      const k=key(c,r);
+      if(!CAMPS.has(k))allSlots.push(k);
+    }
+  }
+  // 1. 军旗进大本营
+  const flagSlot=hqList[Math.floor(Math.random()*2)];
+  const used=new Set([flagSlot]);
+  let uid=1;
+  state.board.set(flagSlot,{side,id:'FLAG',name:'军旗',rank:0,uid:side+uid++});
+
+  // 2. 3个地雷进最后两排
+  const mineSlots=allSlots.filter(k=>!used.has(k)&&backRows.includes(parseKey(k)[1]));
+  shuffle(mineSlots);
+  for(let i=0;i<3;i++){
+    used.add(mineSlots[i]);
+    state.board.set(mineSlots[i],{side,id:'MINE',name:'地雷',rank:0,uid:side+uid++});
+  }
+
+  // 3. 2个炸弹不在第一排
+  const bombSlots=allSlots.filter(k=>!used.has(k)&&parseKey(k)[1]!==frontRow);
+  shuffle(bombSlots);
+  for(let i=0;i<2;i++){
+    used.add(bombSlots[i]);
+    state.board.set(bombSlots[i],{side,id:'BOMB',name:'炸弹',rank:0,uid:side+uid++});
+  }
+
+  // 4. 其余19枚棋子随机填入剩余位置（包含另一个大本营）
+  const restSlots=allSlots.filter(k=>!used.has(k));
+  shuffle(restSlots);
+  const restPieces=[];
+  PIECE_DEFS.forEach(d=>{
+    if(d.id==='FLAG'||d.id==='MINE'||d.id==='BOMB')return;
+    for(let i=0;i<d.cnt;i++) restPieces.push({side,id:d.id,name:d.name,rank:d.rank,uid:side+uid++});
+  });
+  restPieces.forEach((p,idx)=>state.board.set(restSlots[idx],p));
+}
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}}
+
+// 7. 计算合法走位与可交战目标（含完整路径）
+function getMovesAndPaths(fromKey){
+  const p=state.board.get(fromKey);
+  const moves=new Map(); // toKey -> [pathKeys...]
+  const attacks=new Map(); // toKey -> [pathKeys...]
+  if(!p || p.id==='MINE' || p.id==='FLAG' || HQS.has(fromKey)) return {moves,attacks};
+
+  const nbrs=EDGES.get(fromKey);
+  if(!nbrs)return {moves,attacks};
+
+  // 普通一步相邻（公路与铁路第一格）
+  nbrs.forEach((rail,nk)=>{
+    const target=state.board.get(nk);
+    if(!target){
+      moves.set(nk,[fromKey,nk]);
+    }else if(target.side!==p.side && !CAMPS.has(nk)){
+      attacks.set(nk,[fromKey,nk]);
+    }
+  });
+
+  // 铁路连走
+  if(p.id==='SAPPER'){
+    // 工兵：沿连通铁路BFS到达任意无阻挡铁路点
+    const vis=new Map([[fromKey,[fromKey]]]);
+    const q=[fromKey];
+    while(q.length){
+      const cur=q.shift();
+      const curPath=vis.get(cur);
+      EDGES.get(cur).forEach((rail,nk)=>{
+        if(!rail || vis.has(nk))return;
+        const target=state.board.get(nk);
+        const nextPath=[...curPath,nk];
+        if(!target){
+          vis.set(nk,nextPath);
+          moves.set(nk,nextPath);
+          q.push(nk);
+        }else if(target.side!==p.side && !CAMPS.has(nk)){
+          vis.set(nk,nextPath);
+          attacks.set(nk,nextPath);
+        }
+      });
+    }
+  }else{
+    // 其它可移动棋子：只能沿直线铁路直冲，转弯必停
+    const [fc,fr]=parseKey(fromKey);
+    [[0,-1],[0,1],[-1,0],[1,0]].forEach(([dc,dr])=>{
+      let cc=fc,rr=fr,path=[fromKey];
+      while(true){
+        const curK=key(cc,rr);
+        const nextK=key(cc+dc,rr+dr);
+        if(!EDGES.get(curK) || !EDGES.get(curK).get(nextK)) break; // 必须是铁路
+        path=[...path,nextK];
+        const target=state.board.get(nextK);
+        if(!target){
+          moves.set(nextK,path);
+          cc+=dc;rr+=dr;
+        }else{
+          if(target.side!==p.side && !CAMPS.has(nextK)) attacks.set(nextK,path);
+          break; // 遇子必停
+        }
+      }
+    });
+  }
+  return {moves,attacks};
+}
+
+// 8. 战斗判定
+function resolveCombat(atk,def){
+  if(def.id==='FLAG') return 'FLAG_WIN';
+  if(atk.id==='BOMB' || def.id==='BOMB') return 'BOTH_DIE';
+  if(def.id==='MINE'){
+    return atk.id==='SAPPER' ? 'ATK_WIN' : 'BOTH_DIE';
+  }
+  if(atk.rank>def.rank) return 'ATK_WIN';
+  if(atk.rank<def.rank) return 'DEF_WIN';
+  return 'BOTH_DIE';
+}
+
+// 9. 渲染棋盘状态与棋子
+function renderAll(){
+  const nl=document.getElementById('nodes-layer');
+  const pl=document.getElementById('pieces-layer');
+  nl.querySelectorAll('.node').forEach(el=>{
+    const k=el.dataset.key;
+    el.classList.remove('valid-move','last-red','last-blue');
+    if(state.validMoves.has(k)) el.classList.add('valid-move');
+    if(state.lastMove.red && (state.lastMove.red.from===k||state.lastMove.red.to===k)) el.classList.add('last-red');
+    if(state.lastMove.blue && (state.lastMove.blue.from===k||state.lastMove.blue.to===k)) el.classList.add('last-blue');
+  });
+
+  pl.innerHTML='';
+  state.board.forEach((p,k)=>{
+    const disp=viewCoord(...parseKey(k));
+    const div=document.createElement('div');
+    const isMine=isPieceVisible(p,k);
+    div.className='piece '+p.side+(isMine?'':' hidden-p')+(state.selected===k?' selected':'')+(state.validAttacks.has(k)?' valid-attack':'')+(p.id==='FLAG'&&state.revealedFlags[p.side]?' flag-revealed':'');
+    div.style.left=((disp.c+0.5)*20)+'%';
+    div.style.top=((disp.r+0.5)*(100/12))+'%';
+    div.dataset.key=k;
+    if(isMine){
+      div.innerHTML=`<div class="pname">${p.name}</div><div class="pbadge">${badgeSVG(p.id)}</div>`;
+    }else{
+      div.innerHTML=`<div class="pname">?</div>`;
+    }
+    div.onclick=(e)=>{e.stopPropagation();onNodeClick(k);};
+    pl.appendChild(div);
+  });
+  updateStatusPill();
+}
+
+function isPieceVisible(p,k){
+  if(state.phase==='over')return true;
+  if(p.id==='FLAG' && state.revealedFlags[p.side])return true;
+  if(state.phase==='setup'){
+    if(state.mode==='online') return p.side===state.mySide;
+    return p.side===state.setupSide;
+  }
+  if(state.mode==='ai') return p.side==='red';
+  if(state.mode==='online') return p.side===state.mySide;
+  return p.side===state.turn; // pvp当前行动方明牌
+}
+
+function updateStatusPill(){
+  const pill=document.getElementById('status-pill');
+  pill.className='';
+  if(state.phase==='mode'){
+    pill.classList.add('st-neutral');
+    pill.textContent='请选择模式 Select Mode';
+  }else if(state.phase==='setup'){
+    const s=state.mode==='online'?state.mySide:state.setupSide;
+    pill.classList.add(s==='red'?'st-red':'st-blue');
+    pill.textContent=s==='red'?'红方布阵 Red Setup':'蓝方布阵 Blue Setup';
+  }else if(state.phase==='play'){
+    pill.classList.add(state.turn==='red'?'st-red':'st-blue');
+    pill.textContent=state.turn==='red'?'红方回合 Red Turn':'蓝方回合 Blue Turn';
+  }else{
+    pill.classList.add('st-neutral');
+    pill.textContent='对局结束 Game Over';
+  }
+}
+
+// 10. 点击棋盘格子交互
+function onNodeClick(k){
+  if(state.busy || state.phase==='mode' || state.phase==='over')return;
+
+  if(state.phase==='setup'){
+    const side=state.mode==='online'?state.mySide:state.setupSide;
+    const p=state.board.get(k);
+    if(!p || p.side!==side)return;
+    if(!state.selected){
+      state.selected=k;beep(520,0.05);renderAll();return;
+    }
+    if(state.selected===k){
+      state.selected=null;renderAll();return;
+    }
+    // 尝试互换两枚己方棋子
+    const p1=state.board.get(state.selected);
+    const p2=p;
+    const v1=isValidPlacement(side,k,p1.id);
+    if(!v1.ok){showToast(v1.msg);beep(220,0.12,'sawtooth');return;}
+    const v2=isValidPlacement(side,state.selected,p2.id);
+    if(!v2.ok){showToast(v2.msg);beep(220,0.12,'sawtooth');return;}
+    state.board.set(k,p1);
+    state.board.set(state.selected,p2);
+    state.selected=null;
+    beep(640,0.06);
+    renderAll();
+    return;
+  }
+
+  if(state.phase==='play'){
+    if(state.mode==='ai' && state.turn!=='red')return;
+    if(state.mode==='online' && state.turn!==state.mySide)return;
+
+    const p=state.board.get(k);
+    if(p && p.side===state.turn){
+      if(p.id==='MINE'||p.id==='FLAG'||HQS.has(k)){
+        showToast('该棋子不可移动 / Cannot move this piece');
+        beep(220,0.1,'sawtooth');
+        return;
+      }
+      state.selected=(state.selected===k)?null:k;
+      if(state.selected){
+        const res=getMovesAndPaths(k);
+        state.validMoves=new Set(res.moves.keys());
+        state.validAttacks=new Set(res.attacks.keys());
+        beep(540,0.05);
+      }else{
+        state.validMoves.clear();state.validAttacks.clear();
+      }
+      renderAll();
+      return;
+    }
+
+    if(state.selected && (state.validMoves.has(k) || state.validAttacks.has(k))){
+      const fromK=state.selected;
+      const res=getMovesAndPaths(fromK);
+      const path=res.moves.get(k) || res.attacks.get(k);
+      state.selected=null;state.validMoves.clear();state.validAttacks.clear();
+      if(state.mode==='online' && state.conn){
+        state.conn.send({type:'move',from:fromK,to:k,path});
+      }
+      executeMove(fromK,k,path);
+    }
+  }
+}
+
+// 11. 慢速可视化移动轨迹并执行结算
+async function executeMove(fromK,toK,path){
+  state.busy=true;
+  const atk=state.board.get(fromK);
+  const def=state.board.get(toK);
+  if(!atk){state.busy=false;return;}
+
+  state.lastMove[atk.side]={from:fromK,to:toK};
+  renderAll();
+
+  const pl=document.getElementById('pieces-layer');
+  const fx=document.getElementById('fx-layer');
+  const pieceEl=pl.querySelector(`.piece[data-key="${fromK}"]`);
+
+  // 逐步沿路径慢速移动，留金色光点轨迹
+  for(let i=1;i<path.length;i++){
+    const stepK=path[i];
+    const disp=viewCoord(...parseKey(stepK));
+    const dot=document.createElement('div');
+    dot.className='trail-dot';
+    dot.style.left=((disp.c+0.5)*20)+'%';
+    dot.style.top=((disp.r+0.5)*(100/12))+'%';
+    fx.appendChild(dot);
+    setTimeout(()=>dot.style.opacity='0',400);
+    setTimeout(()=>dot.remove(),950);
+
+    if(pieceEl){
+      pieceEl.style.left=((disp.c+0.5)*20)+'%';
+      pieceEl.style.top=((disp.r+0.5)*(100/12))+'%';
+    }
+    beep(420+i*35,0.04);
+    await new Promise(r=>setTimeout(r,160));
+  }
+
+  let winSide=null;
+  if(!def){
+    state.board.delete(fromK);
+    state.board.set(toK,atk);
+  }else{
+    // 碰撞特效
+    const disp=viewCoord(...parseKey(toK));
+    const boom=document.createElement('div');
+    boom.className='boom';boom.textContent='💥';
+    boom.style.left=((disp.c+0.5)*20)+'%';
+    boom.style.top=((disp.r+0.5)*(100/12))+'%';
+    fx.appendChild(boom);
+    setTimeout(()=>boom.remove(),600);
+    beep(160,0.22,'square');
+
+    const outcome=resolveCombat(atk,def);
+    if(outcome==='FLAG_WIN'){
+      state.board.delete(fromK);
+      state.board.set(toK,atk);
+      state.dead[def.side].push(def);
+      winSide=atk.side;
+    }else if(outcome==='ATK_WIN'){
+      state.board.delete(fromK);
+      state.board.set(toK,atk);
+      state.dead[def.side].push(def);
+      if(def.id==='MARSHAL') revealFlag(def.side);
+    }else if(outcome==='DEF_WIN'){
+      state.board.delete(fromK);
+      state.dead[atk.side].push(atk);
+      if(atk.id==='MARSHAL') revealFlag(atk.side);
+    }else{
+      // BOTH_DIE：彻底从棋盘移除双方
+      state.board.delete(fromK);
+      state.board.delete(toK);
+      state.dead[atk.side].push(atk);
+      state.dead[def.side].push(def);
+      if(atk.id==='MARSHAL') revealFlag(atk.side);
+      if(def.id==='MARSHAL') revealFlag(def.side);
+    }
+  }
+
+  state.busy=false;
+  if(winSide){
+    endGame(winSide,'夺取军旗胜利！/ Flag Captured!');
+    return;
+  }
+  const nextTurn=atk.side==='red'?'blue':'red';
+  if(!hasAnyMove(nextTurn)){
+    endGame(atk.side,'对手无子可动！/ Opponent has no moves!');
+    return;
+  }
+
+  state.turn=nextTurn;
+  renderAll();
+
+  if(state.mode==='pvp'){
+    openMsg('交接回合 Pass Device',`请将手机交给 ${nextTurn==='red'?'红方 Red':'蓝方 Blue'}`,()=>renderAll());
+  }else if(state.mode==='ai' && state.turn==='blue'){
+    setTimeout(aiMove,350);
+  }
+}
+
+function revealFlag(side){
+  if(!state.revealedFlags[side]){
+    state.revealedFlags[side]=true;
+    showToast(`${side==='red'?'红方':'蓝方'}司令阵亡，军旗已亮出！/ Marshal fallen, Flag revealed!`);
+  }
+}
+
+function hasAnyMove(side){
+  for(const [k,p] of state.board.entries()){
+    if(p.side===side){
+      const r=getMovesAndPaths(k);
+      if(r.moves.size>0 || r.attacks.size>0)return true;
+    }
+  }
+  return false;
+}
+
+function endGame(winSide,reason){
+  state.phase='over';
+  renderAll();
+  openMsg(winSide==='red'?'🏆 红方获胜 Red Wins!':'🏆 蓝方获胜 Blue Wins!',reason+'（关闭后可查看全盘明牌 / Close to view full board）');
+}
+
+// 12. 简易AI走子
+function aiMove(){
+  if(state.phase!=='play'||state.turn!=='blue')return;
+  let best=null,bestScore=-9999;
+  state.board.forEach((p,fromK)=>{
+    if(p.side!=='blue')return;
+    const res=getMovesAndPaths(fromK);
+    res.attacks.forEach((path,toK)=>{
+      const def=state.board.get(toK);
+      let sc=20;
+      if(def.id==='FLAG')sc=5000;
+      else if(def.id==='MINE')sc=p.id==='SAPPER'?120:-80;
+      else if(def.id==='BOMB'||p.id==='BOMB')sc=40;
+      else if(p.rank>def.rank)sc=50+def.rank*5;
+      else if(p.rank===def.rank)sc=10;
+      else sc=-60;
+      sc+=Math.random()*15;
+      if(sc>bestScore){bestScore=sc;best={fromK,toK,path};}
+    });
+    res.moves.forEach((path,toK)=>{
+      const [c,r]=parseKey(toK);
+      let sc=r*2+Math.random()*12;
+      if(HQS.has(toK))sc=-200; // AI避免进大本营自锁
+      if(sc>bestScore){bestScore=sc;best={fromK,toK,path};}
+    });
+  });
+  if(best) executeMove(best.fromK,best.toK,best.path);
+}
+
+// 13. 阵型存储（颜色+按压动态区分）
+function getStorageKey(side,idx){return `jq2p_v32_${side}_${idx}`;}
+function openStoreModal(){
+  const side=state.mode==='online'?state.mySide:state.setupSide;
+  const box=document.getElementById('slots-box');
+  box.innerHTML='';
+  for(let i=1;i<=3;i++){
+    const has=!!localStorage.getItem(getStorageKey(side,i));
+    const row=document.createElement('div');
+    row.className='slot-row';
+    const sb=document.createElement('button');
+    sb.className='sbtn';
+    sb.textContent=`💾 存入槽${i} Save ${i}`;
+    sb.onclick=()=>{
+      const arr=[];
+      state.board.forEach((p,k)=>{if(p.side===side)arr.push({k,id:p.id});});
+      localStorage.setItem(getStorageKey(side,i),JSON.stringify(arr));
+      beep(680,0.08);
+      showToast(`已存入槽 ${i} / Saved to Slot ${i}`);
+      openStoreModal();
+    };
+    const lb=document.createElement('button');
+    lb.className='lbtn'+(has?' has-data':'');
+    lb.textContent=`📂 读取槽${i} Load ${i}`;
+    lb.onclick=()=>{
+      const raw=localStorage.getItem(getStorageKey(side,i));
+      if(!raw)return;
+      const arr=JSON.parse(raw);
+      for(let r=(side==='red'?6:0);r<=(side==='red'?11:5);r++){
+        for(let c=0;c<COLS;c++) state.board.delete(key(c,r));
+      }
+      let uid=1;
+      arr.forEach(item=>{
+        const def=PIECE_DEFS.find(d=>d.id===item.id);
+        state.board.set(item.k,{side,id:def.id,name:def.name,rank:def.rank,uid:side+uid++});
+      });
+      state.selected=null;
+      beep(620,0.08);
+      renderAll();
+      document.getElementById('modal-store').classList.remove('show');
+    };
+    row.appendChild(sb);row.appendChild(lb);box.appendChild(row);
+  }
+  document.getElementById('modal-store').classList.add('show');
+}
+
+// 14. 阵亡清单（严格仅显示己方阵亡+纯白军衔徽标）
+function openDeadModal(){
+  let mySide='red';
+  if(state.mode==='online') mySide=state.mySide;
+  else if(state.mode==='pvp') mySide=(state.phase==='setup'?state.setupSide:state.turn);
+  const list=document.getElementById('dead-list');
+  list.innerHTML='';
+  const arr=state.dead[mySide];
+  if(!arr.length){
+    list.innerHTML='<div style="font-size:12px;color:#bba588;padding:12px">暂无己方阵亡 / No fallen pieces</div>';
+  }else{
+    arr.forEach(p=>{
+      const chip=document.createElement('div');
+      chip.className='dead-chip '+mySide;
+      chip.innerHTML=`<span>${p.name}</span><span>${badgeSVG(p.id)}</span>`;
+      list.appendChild(chip);
+    });
+  }
+  document.getElementById('modal-dead').classList.add('show');
+}
+
+let msgCb=null;
+function openMsg(title,text,cb){
+  document.getElementById('msg-title').textContent=title;
+  document.getElementById('msg-text').textContent=text;
+  msgCb=cb||null;
+  document.getElementById('modal-msg').classList.add('show');
+}
+document.getElementById('msg-ok').onclick=()=>{
+  document.getElementById('modal-msg').classList.remove('show');
+  if(msgCb){const f=msgCb;msgCb=null;f();}
+};
+
+// 15. 模式启动与联机按需加载
+function startMode(mode,mySide='red'){
+  state.mode=mode;state.mySide=mySide;state.phase='setup';
+  state.setupSide='red';state.firstSide='red';state.turn='red';
+  state.selected=null;state.validMoves.clear();state.validAttacks.clear();
+  state.lastMove={red:null,blue:null};state.revealedFlags={red:false,blue:false};
+  state.dead={red:[],blue:[]};state.busy=false;
+  state.board.clear();
+  generateRandomSide('red');
+  generateRandomSide('blue');
+
+  document.getElementById('modal-mode').classList.remove('show');
+  document.getElementById('botbar').classList.add('show');
+  const fbtn=document.getElementById('btn-first');
+  fbtn.style.display=(mode==='online'&&mySide==='blue')?'none':'block';
+  fbtn.textContent='先手:红 First:Red';
+  drawBoardBase();
+  renderAll();
+}
+
+function loadPeerJS(cb){
+  if(window.Peer){cb();return;}
+  const s=document.createElement('script');
+  s.src='https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js';
+  s.onload=cb;
+  s.onerror=()=>showToast('网络加载联机组件失败 / Failed to load PeerJS');
+  document.head.appendChild(s);
+}
+
+let readyMap={red:false,blue:false},remoteBoardBlue=null;
+function setupOnlineConn(conn,isHost){
+  state.conn=conn;
+  readyMap={red:false,blue:false};remoteBoardBlue=null;
+  conn.on('data',d=>{
+    if(d.type==='first'){
+      state.firstSide=d.first;
+      document.getElementById('btn-first').textContent=state.firstSide==='red'?'先手:红 First:Red':'先手:蓝 First:Blue';
+    }else if(d.type==='ready'){
+      readyMap[d.side]=true;
+      if(d.side==='blue') remoteBoardBlue=d.pieces;
+      if(d.side==='red') remoteBoardRed=d.pieces;
+      checkOnlineStart();
+    }else if(d.type==='move'){
+      executeMove(d.from,d.to,d.path);
+    }
+  });
+  conn.on('close',()=>showToast('对方已断开连接 / Opponent disconnected'));
+  document.getElementById('modal-online').classList.remove('show');
+  startMode('online',isHost?'red':'blue');
+  showToast(isHost?'对手已加入！请布阵 / Opponent joined!':'已连接房主！请布阵 / Connected!');
+}
+let remoteBoardRed=null;
+function checkOnlineStart(){
+  if(readyMap.red && readyMap.blue){
+    // 合并双方布阵
+    if(state.mySide==='red' && remoteBoardBlue){
+      for(let r=0;r<=5;r++)for(let c=0;c<COLS;c++)state.board.delete(key(c,r));
+      remoteBoardBlue.forEach(item=>state.board.set(item.k,item.p));
+    }
+    if(state.mySide==='blue' && remoteBoardRed){
+      for(let r=6;r<=11;r++)for(let c=0;c<COLS;c++)state.board.delete(key(c,r));
+      remoteBoardRed.forEach(item=>state.board.set(item.k,item.p));
+    }
+    state.phase='play';state.turn=state.firstSide;
+    document.getElementById('botbar').classList.remove('show');
+    renderAll();
+    showToast('双方已就绪，正式开战！/ Battle Started!');
+  }
+}
+
+// 16. 按钮事件绑定
+document.getElementById('m-ai').onclick=()=>startMode('ai','red');
+document.getElementById('m-pvp').onclick=()=>startMode('pvp','red');
+document.getElementById('m-host').onclick=()=>{
+  const om=document.getElementById('modal-online');
+  const ob=document.getElementById('on-body');
+  document.getElementById('on-title').textContent='🌐 创建联机房间 Host Room';
+  ob.innerHTML='正在生成房间号... / Creating room...';
+  om.classList.add('show');
+  loadPeerJS(()=>{
+    const code=String(Math.floor(1000+Math.random()*9000));
+    state.roomCode=code;
+    if(state.peer)state.peer.destroy();
+    state.peer=new Peer('jq2p_'+code);
+    state.peer.on('open',()=>{
+      ob.innerHTML=`房间号 Room Code:<div style="font-size:28px;font-weight:900;color:#ffd875;letter-spacing:6px;margin:8px 0">${code}</div>等待对手加入... / Waiting for opponent...`;
+    });
+    state.peer.on('connection',conn=>setupOnlineConn(conn,true));
+    state.peer.on('error',()=>ob.innerHTML='房间创建失败，请重试 / Failed, try again');
+  });
+};
+document.getElementById('m-join').onclick=()=>{
+  const om=document.getElementById('modal-online');
+  const ob=document.getElementById('on-body');
+  document.getElementById('on-title').textContent='🔗 加入联机房间 Join Room';
+  ob.innerHTML=`输入4位房间号 Enter 4-digit Code:<input class="rinput" id="join-code" maxlength="4" type="tel" placeholder="0000"><button class="mbtn online" style="width:100%;padding:9px" id="join-go">连接 Join</button>`;
+  om.classList.add('show');
+  document.getElementById('join-go').onclick=()=>{
+    const code=document.getElementById('join-code').value.trim();
+    if(code.length!==4){showToast('请输入4位数字 / Enter 4 digits');return;}
+    ob.innerHTML='正在连接房间 '+code+'... / Connecting...';
+    loadPeerJS(()=>{
+      if(state.peer)state.peer.destroy();
+      state.peer=new Peer();
+      state.peer.on('open',()=>{
+        const conn=state.peer.connect('jq2p_'+code);
+        conn.on('open',()=>setupOnlineConn(conn,false));
+        conn.on('error',()=>ob.innerHTML='连接失败 / Connection failed');
+      });
+    });
+  };
+};
+document.getElementById('on-cancel').onclick=()=>{
+  if(state.peer){state.peer.destroy();state.peer=null;}
+  document.getElementById('modal-online').classList.remove('show');
+};
+
+document.getElementById('btn-new').onclick=()=>{
+  if(state.peer){state.peer.destroy();state.peer=null;state.conn=null;}
+  state.phase='mode';
+  document.getElementById('botbar').classList.remove('show');
+  document.getElementById('modal-mode').classList.add('show');
+  updateStatusPill();
+};
+document.getElementById('btn-dead').onclick=openDeadModal;
+document.getElementById('dead-close').onclick=()=>document.getElementById('modal-dead').classList.remove('show');
+document.getElementById('btn-snd').onclick=(e)=>{
+  state.sound=!state.sound;
+  e.target.textContent=state.sound?'🔊 音效 On':'🔇 静音 Off';
+};
+document.getElementById('btn-store').onclick=openStoreModal;
+document.getElementById('store-close').onclick=()=>document.getElementById('modal-store').classList.remove('show');
+document.getElementById('btn-rand').onclick=()=>{
+  const side=state.mode==='online'?state.mySide:state.setupSide;
+  generateRandomSide(side);
+  state.selected=null;
+  beep(600,0.07);
+  renderAll();
+  document.getElementById('modal-store').classList.remove('show');
+};
+document.getElementById('btn-first').onclick=(e)=>{
+  state.firstSide=state.firstSide==='red'?'blue':'red';
+  e.target.textContent=state.firstSide==='red'?'先手:红 First:Red':'先手:蓝 First:Blue';
+  if(state.mode==='online' && state.conn) state.conn.send({type:'first',first:state.firstSide});
+};
+document.getElementById('btn-start').onclick=()=>{
+  if(state.mode==='pvp' && state.setupSide==='red'){
+    state.setupSide='blue';state.selected=null;
+    openMsg('切换布阵 Switch Setup','红方布阵完成！请蓝方布阵 / Red done! Blue setup now.',()=>renderAll());
+    return;
+  }
+  if(state.mode==='online'){
+    const myPieces=[];
+    state.board.forEach((p,k)=>{if(p.side===state.mySide)myPieces.push({k,p});});
+    readyMap[state.mySide]=true;
+    if(state.conn) state.conn.send({type:'ready',side:state.mySide,pieces:myPieces});
+    document.getElementById('btn-start').textContent='⏳ 等待对手 Waiting...';
+    checkOnlineStart();
+    return;
+  }
+  state.phase='play';state.turn=state.firstSide;state.selected=null;
+  document.getElementById('botbar').classList.remove('show');
+  renderAll();
+  if(state.mode==='ai' && state.turn==='blue') setTimeout(aiMove,400);
+};
+
+// 初始化渲染底盘
+drawBoardBase();
+</script>
+</body>
+</html>
