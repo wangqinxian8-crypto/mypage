@@ -1,0 +1,953 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>中国飞行棋 · Aeroplane Chess Online v47 (Host Migration)</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none}
+body{background:#12151c;color:#f8fafc;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+#topbar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;background:#0b0d12;border-bottom:1px solid #262d3d;flex-shrink:0}
+.tbtn{flex:1;padding:7px 6px;border-radius:8px;border:1.5px solid #3b4659;background:#1f2937;color:#f1f5f9;font-size:12px;font-weight:800;cursor:pointer;text-align:center}
+.tbtn:active{transform:scale(.96)}
+.tbtn.quit{background:#451a1a;border-color:#991b1b;color:#fecaca}
+.tbtn.quit:disabled{background:#1e232d;border-color:#2d3545;color:#64748b;opacity:.55;pointer-events:none}
+#mid{flex:1;display:flex;align-items:center;justify-content:center;padding:6px;min-height:0}
+#board{position:relative;width:min(96vw,calc(100dvh - 186px));height:min(96vw,calc(100dvh - 186px));background:#151b26;border:2.5px solid #475569;border-radius:12px;overflow:hidden;box-shadow:0 10px 28px rgba(0,0,0,.65)}
+#svgLayer{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:8}
+#fwCanvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:45;display:none}
+#winBanner{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:88%;max-width:88%;padding:12px 8px;border-radius:12px;background:rgba(9,12,20,.88);border:2.5px solid #fde047;text-align:center;z-index:50;display:none;pointer-events:none;animation:winBlink .65s infinite alternate}
+#winCn{font-size:clamp(18px,5.6vw,28px);font-weight:900;line-height:1.25;word-break:break-word}
+#winEn{font-size:clamp(12px,3.5vw,18px);font-weight:900;margin-top:4px;letter-spacing:.5px;word-break:break-word}
+@keyframes winBlink{from{transform:translate(-50%,-50%) scale(.97);box-shadow:0 0 8px currentColor}to{transform:translate(-50%,-50%) scale(1.03);box-shadow:0 0 22px currentColor}}
+.hangar{position:absolute;width:25.8%;height:25.8%;border-radius:10px;z-index:2;box-shadow:inset 0 0 12px rgba(0,0,0,.45)}
+.h-0{left:.43%;top:.43%;background:#7f1d1d;border:2px solid #ef4444}.h-1{left:73.77%;top:.43%;background:#78350f;border:2px solid #eab308}
+.h-2{left:73.77%;top:73.77%;background:#1e3a8a;border:2px solid #3b82f6}.h-3{left:.43%;top:73.77%;background:#14532d;border:2px solid #22c55e}
+.role-tag{position:absolute;padding:1px 4px;border-radius:4px;font-size:clamp(8px,2.2vw,11px);font-weight:900;color:#fff;background:rgba(0,0,0,.58);border:1px solid rgba(255,255,255,.35);line-height:1.2;pointer-events:none;z-index:6}
+.role-tag.is-human{background:rgba(22,163,74,.88);border-color:#86efac}
+.role-tag.is-ai{background:rgba(71,85,105,.88);border-color:#cbd5e1}
+.r-0{left:4px;top:4px}.r-1{right:4px;top:4px}.r-2{right:4px;bottom:4px}.r-3{left:4px;bottom:4px}
+.host-tag{position:absolute;padding:1px 4px;border-radius:4px;font-size:clamp(8px,2.2vw,11px);font-weight:900;color:#111827;background:#fde047;border:1px solid #fef08a;line-height:1.2;pointer-events:none;z-index:6;display:none;box-shadow:0 1px 4px rgba(0,0,0,.6)}
+.ht-0{right:4px;bottom:4px}.ht-1{left:4px;bottom:4px}.ht-2{left:4px;top:4px}.ht-3{right:4px;top:4px}
+.cell{position:absolute;width:5.9%;height:5.9%;margin:.383%;border-radius:5px;border:1.5px solid rgba(255,255,255,.38);display:flex;align-items:center;justify-content:center;font-weight:900;z-index:3;box-shadow:0 1px 2px rgba(0,0,0,.4)}
+.c-red{background:#dc2626;border-color:#fca5a5}.c-yel{background:#eab308;border-color:#fef08a}.c-blu{background:#2563eb;border-color:#93c5fd}.c-grn{background:#16a34a;border-color:#86efac}
+.launch{background:#090b10!important;border-width:2px!important;font-size:clamp(10px,3vw,15px);z-index:5}
+.l-0{border-color:#ef4444!important;color:#ef4444}.l-1{border-color:#eab308!important;color:#eab308}.l-2{border-color:#3b82f6!important;color:#3b82f6}.l-3{border-color:#22c55e!important;color:#22c55e}
+.dest{background:conic-gradient(#ef4444 0 90deg,#eab308 90deg 180deg,#3b82f6 180deg 270deg,#22c55e 270deg 360deg);border:2px solid #fde047!important;border-radius:6px;font-size:clamp(12px,3.6vw,19px)}
+.slot,.plane{position:absolute;width:5%;height:5%;border-radius:50%;transform:translate(-50%,-50%)}
+.slot{background:#090b10;z-index:5;box-shadow:inset 0 1px 3px #000}
+.s-0{border:2px solid #ef4444}.s-1{border:2px solid #eab308}.s-2{border:2px solid #3b82f6}.s-3{border:2px solid #22c55e}
+.plane{background:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 5px rgba(0,0,0,.7);z-index:12;transition:left .22s linear,top .22s linear,transform .2s;cursor:pointer}
+.p-0{border:2.2px solid #dc2626;color:#dc2626}.p-1{border:2.2px solid #ca8a04;color:#ca8a04}.p-2{border:2.2px solid #2563eb;color:#2563eb}.p-3{border:2.2px solid #16a34a;color:#16a34a}
+.plane svg{width:76%;height:76%;fill:currentColor}
+.plane.flash{animation:pulseP .75s infinite alternate;z-index:20}
+.plane.hop{transform:translate(-50%,-50%) scale(1.26);z-index:22}
+.plane.vanish{transform:translate(-50%,-50%) scale(0) rotate(360deg);opacity:0;transition:all .45s ease}
+@keyframes pulseP{from{box-shadow:0 0 0 1px #fff,0 0 6px #fde047;transform:translate(-50%,-50%) scale(1)}to{box-shadow:0 0 0 3px #fde047,0 0 14px #fff;transform:translate(-50%,-50%) scale(1.16)}}
+.badge{position:absolute;width:2.5%;height:2.5%;border-radius:50%;transform:translate(-50%,-50%);background:#111827;color:#fde047;border:1.5px solid #fde047;font-size:9px;font-weight:900;display:flex;align-items:center;justify-content:center;z-index:35;pointer-events:none;box-shadow:0 1px 3px #000}
+.float-pts{position:absolute;color:#fde047;font-weight:900;font-size:15px;text-shadow:0 2px 4px #000;z-index:40;pointer-events:none;animation:rise .85s ease forwards}
+@keyframes rise{from{transform:translate(-50%,-50%) scale(.8);opacity:1}to{transform:translate(-50%,-180%) scale(1.25);opacity:0}}
+#bot{padding:6px 8px 8px;background:#0b0d12;border-top:1px solid #262d3d;display:flex;flex-direction:column;gap:6px;flex-shrink:0}
+#scores{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.sc{padding:4px 2px;border-radius:8px;text-align:center;color:#fff;border:2px solid rgba(255,255,255,.25);opacity:.85;line-height:1.25}
+.sc-name{font-size:11px;font-weight:900}
+.sc-val{font-size:12px;font-weight:900}
+.sc.act{border:2.5px solid #fde047;opacity:1;box-shadow:0 0 10px rgba(253,224,71,.6)}
+.sc-0{background:#b91c1c}.sc-1{background:#a16207}.sc-2{background:#1d4ed8}.sc-3{background:#15803d}
+#ctrlRow{display:flex;align-items:center;gap:8px}
+#msgBox{flex:1;background:#161b24;border:1.5px solid #2d3748;border-radius:9px;padding:6px 9px;min-height:48px;display:flex;flex-direction:column;justify-content:center}
+#msgCn{font-size:12px;font-weight:800;color:#f8fafc}
+#msgEn{font-size:10px;color:#94a3b8;margin-top:2px}
+#diceBox{width:52px;height:52px;border-radius:11px;background:#f8fafc;border:2.5px solid #64748b;display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;box-shadow:0 3px 8px rgba(0,0,0,.5)}
+#diceBox.ready{border-color:#fde047;animation:flashD .7s infinite alternate}
+#diceBox.rolling{animation:rollD .14s infinite linear}
+@keyframes flashD{from{box-shadow:0 0 4px #fde047;transform:scale(1)}to{box-shadow:0 0 16px #fde047;transform:scale(1.07)}}
+@keyframes rollD{0%{transform:rotate(-14deg) scale(1.06)}50%{transform:rotate(14deg) scale(.95)}100%{transform:rotate(-14deg) scale(1.06)}}
+.modal{position:fixed;inset:0;background:rgba(8,10,15,.88);display:none;align-items:center;justify-content:center;padding:14px;z-index:60}
+.modal.show{display:flex}
+.card{width:100%;max-width:360px;background:#1a202c;border:1.5px solid #334155;border-radius:14px;padding:16px}
+.card h2{font-size:16px;text-align:center;margin-bottom:10px}
+.seg{display:flex;gap:6px;margin-top:10px}
+.seg button{flex:1;padding:8px 4px;border-radius:8px;border:1.5px solid #334155;background:#262f3f;color:#cbd5e1;font-size:12px;font-weight:800;cursor:pointer}
+.seg button.on{background:#2563eb;border-color:#60a5fa;color:#fff}
+.mbtn{width:100%;padding:11px;margin:6px 0;border:1.5px solid rgba(255,255,255,.2);border-radius:9px;font-size:14px;font-weight:800;color:#fff;cursor:pointer}
+.m-green{background:#16a34a}.m-blue{background:#2563eb}.m-amber{background:#d97706}.m-gray{background:#334155}
+.lgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+.lseat{padding:10px 6px;border-radius:10px;text-align:center;border:2px solid transparent}
+.lseat button{width:100%;margin-top:6px;padding:6px;border-radius:6px;border:1px solid rgba(255,255,255,.3);font-size:12px;font-weight:800;color:#fff;cursor:pointer}
+.row2{display:flex;gap:8px;margin-top:8px}
+.row2 button{flex:1;padding:10px;border-radius:8px;border:1px solid rgba(255,255,255,.2);font-size:13px;font-weight:800;color:#fff;cursor:pointer}
+.code-in{width:100%;padding:10px;margin:8px 0;border-radius:8px;border:1.5px solid #475569;background:#0f172a;color:#fde047;font-size:22px;font-weight:900;text-align:center;letter-spacing:6px}
+</style>
+</head>
+<body>
+<div id="topbar">
+  <button class="tbtn" onclick="openMenu()">🔄 新局 (New)</button>
+  <button class="tbtn" id="btnAudio" onclick="toggleAudio()">🔊 语音 (Audio)</button>
+  <button class="tbtn quit" id="btnQuit" onclick="quitTurn()" disabled>🏳️ 放弃 (Quit)</button>
+  <button class="tbtn" id="btnRetryNet" onclick="manualReconnectHost()" style="display:none;background:#1d4ed8;border-color:#60a5fa;color:#fff">🔁 重连 (Retry)</button>
+</div>
+<div id="mid">
+  <div id="board">
+    <svg id="svgLayer" viewBox="0 0 150 150"></svg>
+    <canvas id="fwCanvas"></canvas>
+    <div id="winBanner"><div id="winCn"></div><div id="winEn"></div></div>
+  </div>
+</div>
+<div id="bot">
+  <div id="scores">
+    <div class="sc sc-0" id="sc0"><div class="sc-name">红方 Red</div><div class="sc-val">0/4</div></div>
+    <div class="sc sc-1" id="sc1"><div class="sc-name">黄方 Yellow</div><div class="sc-val">0/4</div></div>
+    <div class="sc sc-2" id="sc2"><div class="sc-name">蓝方 Blue</div><div class="sc-val">0/4</div></div>
+    <div class="sc sc-3" id="sc3"><div class="sc-name">绿方 Green</div><div class="sc-val">0/4</div></div>
+  </div>
+  <div id="ctrlRow">
+    <div id="msgBox"><div id="msgCn">请选择模式开始游戏</div><div id="msgEn">Select a mode to start</div></div>
+    <div id="diceBox" onclick="onDiceClick()"></div>
+  </div>
+</div>
+<div class="modal show" id="mStart">
+  <div class="card">
+    <h2>✈️ 中国飞行棋 · Aeroplane Chess</h2>
+    <button class="mbtn m-green" onclick="openLocalSetup()">🎮 本地 (Local)</button>
+    <button class="mbtn m-blue" onclick="openHost()">🌐 联机建房 (Host)</button>
+    <button class="mbtn m-amber" onclick="openJoin()">🔗 加入联机 (Join)</button>
+    <div class="seg">
+      <button id="optKnock" class="on" onclick="setPassMode(true)">💥 飞过击落 Pass Knock</button>
+      <button id="optSafe" onclick="setPassMode(false)">🛡️ 飞过不击落 Pass Safe</button>
+    </div>
+  </div>
+</div>
+<div class="modal" id="mLocal">
+  <div class="card">
+    <h2>🎮 本地游戏设置 · Local Setup</h2>
+    <div class="lgrid" id="localGrid"></div>
+    <div style="text-align:center;font-size:11px;color:#94a3b8">至少设置 1 位人类玩家 (At least 1 Human)</div>
+    <div class="row2">
+      <button class="m-gray" onclick="showModal('mStart')">⬅ 返回 (Back)</button>
+      <button class="m-green" onclick="confirmLocal()">▶ 开始游戏 (Start)</button>
+    </div>
+  </div>
+</div>
+<div class="modal" id="mHost">
+  <div class="card">
+    <h2>🌐 联机建房 · Host Room</h2>
+    <div style="display:flex;align-items:center;justify-content:center;gap:8px;font-size:13px;color:#93c5fd"><span>房间号 Room Code:</span><b id="hostCode" style="font-size:22px;color:#fde047;letter-spacing:4px">----</b><button type="button" id="btnCopyCode" onclick="copyRoomCode()" style="padding:4px 8px;border-radius:6px;border:1px solid #60a5fa;background:#1e3a8a;color:#e0f2fe;font-size:12px;font-weight:800;cursor:pointer">📋 复制</button></div>
+    <div id="hostList" style="margin:10px 0;font-size:12px;text-align:center;color:#e2e8f0"></div>
+    <button class="mbtn m-green" onclick="startHostMatch()">▶ 开始游戏 (Start)</button>
+    <button class="mbtn m-gray" onclick="cancelNet()">✖ 返回 (Back)</button>
+  </div>
+</div>
+<div class="modal" id="mJoin">
+  <div class="card">
+    <h2>🔗 加入联机 · Join Room</h2>
+    <input class="code-in" id="joinCode" maxlength="4" inputmode="numeric" placeholder="0000">
+    <div id="joinMsg" style="text-align:center;font-size:12px;color:#93c5fd;min-height:18px"></div>
+    <button class="mbtn m-blue" id="btnJoinDo" onclick="doJoin()">✔ 加入 (Join)</button>
+    <button class="mbtn m-gray" onclick="cancelNet()">✖ 返回 (Back)</button>
+  </div>
+</div>
+<script>
+const PLAYERS = [
+  {id:0, cn:'红方', en:'Red', col:'#ef4444', bg:'#7f1d1d', cls:'c-red', startIdx:0, launch:[0,3],
+   slots:[[1,1],[2,1],[1,2],[2,2]], lane:[[1,7],[2,7],[3,7],[4,7],[5,7],[6,7]], superFrom:17, superTo:29},
+  {id:1, cn:'黄方', en:'Yellow', col:'#eab308', bg:'#78350f', cls:'c-yel', startIdx:13, launch:[11,0],
+   slots:[[12,1],[13,1],[12,2],[13,2]], lane:[[7,1],[7,2],[7,3],[7,4],[7,5],[7,6]], superFrom:30, superTo:42},
+  {id:2, cn:'蓝方', en:'Blue', col:'#3b82f6', bg:'#1e3a8a', cls:'c-blu', startIdx:26, launch:[14,11],
+   slots:[[12,12],[13,12],[12,13],[13,13]], lane:[[13,7],[12,7],[11,7],[10,7],[9,7],[8,7]], superFrom:43, superTo:3},
+  {id:3, cn:'绿方', en:'Green', col:'#22c55e', bg:'#14532d', cls:'c-grn', startIdx:39, launch:[3,14],
+   slots:[[1,12],[2,12],[1,13],[2,13]], lane:[[7,13],[7,12],[7,11],[7,10],[7,9],[7,8]], superFrom:4, superTo:16}
+];
+const RING = [
+  [0,4],[1,4],[2,4],[3,4],[4,3],[4,2],[4,1],[4,0],[5,0],[6,0],[7,0],[8,0],[9,0],
+  [10,0],[10,1],[10,2],[10,3],[11,4],[12,4],[13,4],[14,4],[14,5],[14,6],[14,7],[14,8],[14,9],
+  [14,10],[13,10],[12,10],[11,10],[10,11],[10,12],[10,13],[10,14],[9,14],[8,14],[7,14],[6,14],[5,14],
+  [4,14],[4,13],[4,12],[4,11],[3,10],[2,10],[1,10],[0,10],[0,9],[0,8],[0,7],[0,6],[0,5]
+];
+const RING_CLS = ['c-grn','c-red','c-yel','c-blu'];
+const PLANE_SVG = '<svg viewBox="0 0 24 24"><path d="M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/></svg>';
+
+let G = {
+  net:'local', passKnock:true, audio:true, mySeat:0, hostSeat:-1,
+  localCfg:['human','ai','ai','ai'], seats:['human','ai','ai','ai'],
+  turn:0, nextTurn:0, phase:'menu', started:false, winner:-1,
+  dice:6, sixStreak:0, busy:false, pending:false, planes:[]
+};
+let peer=null, conns={}, hostConn=null, roomCode='', planeEls=[], badgeEls=[], fwTimer=null;
+let seatUids = [null,null,null,null], reservedOffline = [null,null,null,null];
+let hbTimer = null, lastPong = {}, lastHostPing = 0, backupSnap = null;
+let aiTimer = null, netAttemptId = 0, hostEpoch = 1;
+const MAX_AUTO_REJOIN = 3;
+let autoRejoinCount = 0, autoRejoinTimer = null, isAutoRejoining = false, manualRetryNeeded = false, lastRejoinStatus = "", lastOfflineKind = 'self';
+let pendingRejoin = null, handoffTimer = null, isHandoffPaused = false, joiningGuest = false, isPromotingHost = false;
+
+function clearAiTimer(){ if(aiTimer){ clearTimeout(aiTimer); aiTimer = null; } }
+function clearHandoff(){
+  if(handoffTimer){ clearTimeout(handoffTimer); handoffTimer = null; }
+  pendingRejoin = null; isHandoffPaused = false;
+}
+function finishHandoffTimeout(){
+  if(!pendingRejoin) return;
+  const s = pendingRejoin.slot;
+  clearHandoff();
+  if(conns[s]){ try{conns[s].close();}catch(e){} delete conns[s]; }
+  G.seats[s] = 'ai';
+  syncUI();
+  setMsg(`${PLAYERS[s].cn} 同步超时（未收到确认），已恢复之前状态继续与 AI 对局（预留位已保留）`, `Sync timeout for ${PLAYERS[s].en}, resumed with AI (slot reserved)`);
+  if(G.phase==='roll') checkAiStep();
+}
+function updateDebugTags(){
+  const roomAlive = (G.net==='host' || G.net==='join') && !!roomCode && G.hostSeat>=0;
+  for(let p=0;p<4;p++){
+    const rt = document.getElementById('roleTag'+p);
+    if(rt){
+      const isH = G.seats[p]==='human';
+      rt.textContent = isH ? '人' : 'AI';
+      rt.classList.toggle('is-human', isH);
+      rt.classList.toggle('is-ai', !isH);
+    }
+    const ht = document.getElementById('hostTag'+p);
+    if(ht) ht.style.display = (roomAlive && G.hostSeat===p) ? 'block' : 'none';
+  }
+}
+function updateHostLobbyText(){
+  const seated = [0,1,2,3].filter(i=>G.seats[i]==='human');
+  const names = seated.map(i=>PLAYERS[i].cn).join('、');
+  const el = document.getElementById('hostList');
+  if(el) el.textContent = `已入座: ${names} (${seated.length}/4) · 等待好友加入`;
+  updateDebugTags();
+}
+function initDatasetForHost(){
+  G.planes = [];
+  for(let p=0;p<4;p++) for(let i=0;i<4;i++) G.planes.push({p,i,st:'hangar',pos:0});
+  G.seats = ['human','ai','ai','ai'];
+  seatUids = [getUid(), null, null, null];
+  reservedOffline = [null, null, null, null];
+  G.turn = 0; G.nextTurn = 0; G.phase = 'menu'; G.started = false; G.winner = -1;
+  G.dice = 6; G.sixStreak = 0; G.busy = false; G.pending = false;
+  G.hostSeat = 0; hostEpoch = 1;
+}
+function snapState(){
+  const scores = [0,1,2,3].map(p=>G.planes.filter(x=>x.p===p && x.st==='done').length);
+  return {
+    roomCode, hostEpoch, hostSeat: G.hostSeat, started: G.started, phase: G.phase, winner: G.winner,
+    passKnock: G.passKnock,
+    seats: [...G.seats], uids: [...seatUids], reserved: [...reservedOffline],
+    onlineCount: G.seats.filter(x=>x==='human').length,
+    turn: G.turn, nextTurn: G.nextTurn, dice: G.dice, sixStreak: G.sixStreak,
+    planes: G.planes.map(x=>({...x})), scores
+  };
+}
+function buildBoard(){
+  const b = document.getElementById('board');
+  const addCell = (c,r,cls,txt='') => {
+    const d = document.createElement('div'); d.className = 'cell ' + cls;
+    d.style.left = (c*6.6667)+'%'; d.style.top = (r*6.6667)+'%';
+    if(txt) d.textContent = txt; b.appendChild(d);
+  };
+  PLAYERS.forEach(p=>{
+    const hg = document.createElement('div'); hg.className = `hangar h-${p.id}`;
+    const rt = document.createElement('div'); rt.id = `roleTag${p.id}`; rt.className = `role-tag r-${p.id} is-ai`; rt.textContent = 'AI';
+    const ht = document.createElement('div'); ht.id = `hostTag${p.id}`; ht.className = `host-tag ht-${p.id}`; ht.textContent = '房主';
+    hg.appendChild(rt); hg.appendChild(ht); b.appendChild(hg);
+    addCell(p.launch[0],p.launch[1],`launch l-${p.id}`,'起');
+    p.lane.forEach(([c,r])=>addCell(c,r,p.cls));
+    p.slots.forEach(([c,r])=>{
+      const s=document.createElement('div'); s.className=`slot s-${p.id}`;
+      s.style.left=((c+.5)*6.6667)+'%'; s.style.top=((r+.5)*6.6667)+'%'; b.appendChild(s);
+    });
+  });
+  RING.forEach(([c,r],idx)=>addCell(c,r,RING_CLS[idx%4]));
+  addCell(7,7,'dest','🏁');
+  const svg = document.getElementById('svgLayer');
+  const lines = [{a:[4,3],b:[10,3],col:'#22c55e',id:'ag'},{a:[11,4],b:[11,10],col:'#ef4444',id:'ar'},{a:[10,11],b:[4,11],col:'#eab308',id:'ay'},{a:[3,10],b:[3,4],col:'#3b82f6',id:'ab'}];
+  let defs='<defs>'+lines.map(l=>`<marker id="${l.id}" markerWidth="4.5" markerHeight="4.5" refX="3.2" refY="2.25" orient="auto"><polygon points="0,0 4.5,2.25 0,4.5" fill="${l.col}"/></marker>`).join('')+'</defs>';
+  lines.forEach(l=>{
+    const x1=l.a[0]*10+5,y1=l.a[1]*10+5,x2=l.b[0]*10+5,y2=l.b[1]*10+5;
+    defs+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#090d16" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="2.4,2.2"/>`;
+    defs+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${l.col}" stroke-width="1.4" stroke-linecap="round" stroke-dasharray="2.4,2.2" marker-end="url(#${l.id})"/>`;
+  });
+  svg.innerHTML = defs;
+  for(let idx=0;idx<16;idx++){
+    const el = document.createElement('div'); el.className = `plane p-${Math.floor(idx/4)}`;
+    el.innerHTML = PLANE_SVG; el.onclick = ()=>onPlaneClick(idx); b.appendChild(el); planeEls.push(el);
+    const bg = document.createElement('div'); bg.className = 'badge'; bg.style.display='none'; b.appendChild(bg); badgeEls.push(bg);
+  }
+  updateDebugTags();
+}
+function drawDice(val){
+  const pts = {1:[[50,50]],2:[[28,28],[72,72]],3:[[26,26],[50,50],[74,74]],4:[[28,28],[72,28],[28,72],[72,72]],5:[[26,26],[74,26],[50,50],[26,74],[74,74]],6:[[28,24],[72,24],[28,50],[72,50],[28,76],[72,76]]}[val] || [[50,50]];
+  const col = (val===1||val===4)?'#dc2626':'#0f172a';
+  document.getElementById('diceBox').innerHTML = `<svg width="42" height="42" viewBox="0 0 100 100">${pts.map(([x,y])=>`<circle cx="${x}" cy="${y}" r="10.5" fill="${col}"/>`).join('')}</svg>`;
+}
+function speak(txt){
+  if(!G.audio || !window.speechSynthesis) return;
+  try{ speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(txt); u.lang='zh-CN'; u.rate=1.15; speechSynthesis.speak(u); }catch(e){}
+}
+function toggleAudio(){ G.audio=!G.audio; document.getElementById('btnAudio').textContent = G.audio?'🔊 语音 (Audio)':'🔇 静音 (Mute)'; }
+function setMsg(cn,en){ document.getElementById('msgCn').textContent=cn; document.getElementById('msgEn').textContent=en; }
+function setPassMode(k){ G.passKnock=k; document.getElementById('optKnock').classList.toggle('on',k); document.getElementById('optSafe').classList.toggle('on',!k); }
+function showModal(id){ document.querySelectorAll('.modal').forEach(m=>m.classList.remove('show')); if(id) document.getElementById(id).classList.add('show'); }
+function openMenu(){ cleanupNet(true); stopWinFx(); G.net='local'; G.hostSeat=-1; G.phase='menu'; G.started=false; updateDebugTags(); showModal('mStart'); }
+function openLocalSetup(){ renderLocalGrid(); showModal('mLocal'); }
+function renderLocalGrid(){
+  const order=[0,1,3,2];
+  document.getElementById('localGrid').innerHTML = order.map(id=>{
+    const P=PLAYERS[id], isH=G.localCfg[id]==='human';
+    return `<div class="lseat" style="background:${P.bg};border-color:${P.col}"><div style="font-weight:900;font-size:13px">${P.cn} ${P.en}</div><button style="background:${isH?'#16a34a':'#475569'}" onclick="toggleLocalSeat(${id})">${isH?'👤 人类 Human':'🤖 AI 电脑'}</button></div>`;
+  }).join('');
+}
+function toggleLocalSeat(id){ G.localCfg[id] = G.localCfg[id]==='human'?'ai':'human'; renderLocalGrid(); }
+function confirmLocal(){
+  if(!G.localCfg.includes('human')){ setMsg('至少需要设置 1 位人类玩家！','Select at least 1 Human player!'); return; }
+  G.net='local'; G.hostSeat=-1; G.seats=[...G.localCfg]; G.mySeat=G.seats.indexOf('human');
+  showModal(null); initGameData();
+}
+function initGameData(){
+  clearAiTimer(); stopWinFx();
+  G.planes=[]; for(let p=0;p<4;p++) for(let i=0;i<4;i++) G.planes.push({p,i,st:'hangar',pos:0});
+  G.turn=0; G.nextTurn=0; G.sixStreak=0; G.busy=false; G.pending=false; G.started=true; G.winner=-1; G.phase='roll';
+  planeEls.forEach(el=>el.classList.remove('vanish','flash','hop'));
+  syncUI(); checkAiStep();
+}
+function getCoord(pl){
+  const P = PLAYERS[pl.p];
+  if(pl.st==='hangar') return P.slots[pl.i];
+  if(pl.st==='launch') return P.launch;
+  if(pl.st==='track') return RING[(P.startIdx + pl.pos)%52];
+  if(pl.st==='lane') return pl.pos===6 ? [7,7] : P.lane[pl.pos];
+  return [7,7];
+}
+function syncUI(){
+  const groups={};
+  G.planes.forEach((pl,idx)=>{
+    const el=planeEls[idx];
+    if(pl.st==='done'){ el.style.display='none'; return; }
+    el.style.display='flex';
+    const [c,r]=getCoord(pl);
+    el.style.left=((c+.5)*6.6667)+'%'; el.style.top=((r+.5)*6.6667)+'%';
+    const key=`${pl.p}_${c}_${r}`; (groups[key]=groups[key]||[]).push({idx,c,r});
+  });
+  badgeEls.forEach(b=>b.style.display='none');
+  Object.values(groups).forEach(arr=>{
+    if(arr.length>1){
+      const top = arr[arr.length-1], bg = badgeEls[top.idx];
+      const dx = top.c<7 ? 2.4 : -2.4, dy = top.r<7 ? 2.4 : -2.4;
+      bg.textContent = arr.length; bg.style.left = ((top.c+.5)*6.6667 + dx)+'%'; bg.style.top = ((top.r+.5)*6.6667 + dy)+'%'; bg.style.display='flex';
+    }
+  });
+  for(let p=0;p<4;p++){
+    const done = G.planes.filter(x=>x.p===p && x.st==='done').length;
+    const sc = document.getElementById('sc'+p);
+    sc.innerHTML = `<div class="sc-name">${PLAYERS[p].cn} ${PLAYERS[p].en}</div><div class="sc-val">${done}/4</div>`;
+    sc.classList.toggle('act', G.phase!=='over' && G.turn===p);
+  }
+  updateDebugTags();
+  const canAct = !isHandoffPaused && G.phase!=='over' && !G.busy && !G.pending && G.seats[G.turn]==='human' && (G.net==='local' || G.turn===G.mySeat);
+  document.getElementById('diceBox').classList.toggle('ready', canAct && G.phase==='roll');
+  document.getElementById('btnQuit').disabled = !canAct;
+  const movs = (canAct && G.phase==='move') ? legalPlanes(G.turn, G.dice) : [];
+  planeEls.forEach((el,i)=>el.classList.toggle('flash', movs.includes(i)));
+  if(G.phase==='roll' && !isHandoffPaused){ const P=PLAYERS[G.turn]; setMsg(`轮到 ${P.cn} 掷骰子`, `${P.en}'s turn to roll`); }
+}
+function startWinFx(p){
+  const P = PLAYERS[p], bn = document.getElementById('winBanner'), cv = document.getElementById('fwCanvas');
+  document.getElementById('winCn').textContent = `🏆 恭喜${P.cn}获胜！`;
+  document.getElementById('winEn').textContent = `CONGRATULATIONS ${P.en.toUpperCase()} WINS!`;
+  bn.style.color = P.col; bn.style.borderColor = P.col; bn.style.display = 'block';
+  cv.style.display = 'block'; cv.width = cv.offsetWidth; cv.height = cv.offsetHeight;
+  const ctx = cv.getContext('2d'), pts = [], endAt = Date.now() + 5000;
+  const burst = () => {
+    const cx = cv.width*(.2+Math.random()*.6), cy = cv.height*(.2+Math.random()*.55);
+    for(let i=0;i<36;i++){ const a=(Math.PI*2*i)/36, sp=1.5+Math.random()*3.2; pts.push({x:cx,y:cy,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:1,col:i%4?P.col:'#fde047'}); }
+  };
+  burst();
+  fwTimer = setInterval(()=>{
+    ctx.clearRect(0,0,cv.width,cv.height);
+    if(Date.now()<endAt && Math.random()<.16) burst();
+    for(let i=pts.length-1;i>=0;i--){
+      const k=pts[i]; k.x+=k.vx; k.y+=k.vy; k.vy+=0.05; k.life-=0.022;
+      if(k.life<=0){ pts.splice(i,1); continue; }
+      ctx.globalAlpha=k.life; ctx.fillStyle=k.col; ctx.beginPath(); ctx.arc(k.x,k.y,3,0,Math.PI*2); ctx.fill();
+    }
+    if(Date.now()>=endAt && !pts.length) stopWinFx(true);
+  },30);
+}
+function stopWinFx(keepBanner=false){
+  if(fwTimer){ clearInterval(fwTimer); fwTimer=null; }
+  document.getElementById('fwCanvas').style.display='none';
+  if(!keepBanner) document.getElementById('winBanner').style.display='none';
+}
+function legalPlanes(p, d){ const res=[]; G.planes.forEach((pl,idx)=>{ if(pl.p!==p || pl.st==='done') return; if(pl.st==='hangar'){ if(d===6) res.push(idx); } else res.push(idx); }); return res; }
+function onDiceClick(){
+  if(G.busy || G.pending || isHandoffPaused || G.phase!=='roll' || G.seats[G.turn]!=='human') return;
+  if(G.net!=='local' && G.turn!==G.mySeat) return;
+  const val = Math.floor(Math.random()*6)+1;
+  if(G.net==='join'){
+    if(!hostConn || !hostConn.open){ triggerHostMigration('房主通道断开'); return; }
+    G.pending = true; document.getElementById('diceBox').classList.remove('ready');
+    hostConn.send({type:'roll', seat:G.mySeat, val}); return;
+  }
+  performRoll(val, true);
+}
+function performRoll(val, bcast){
+  G.busy=true; const box=document.getElementById('diceBox'); box.classList.remove('ready'); box.classList.add('rolling');
+  let ticks=0; const tm=setInterval(()=>{
+    drawDice(Math.floor(Math.random()*6)+1);
+    if(++ticks>=7){ clearInterval(tm); box.classList.remove('rolling'); G.dice=val; drawDice(val); speak(`${PLAYERS[G.turn].cn}${val}点`); if(bcast && G.net==='host') broadcast({type:'roll', val}); afterRoll(); }
+  },70);
+}
+function afterRoll(){
+  if(G.dice===6) G.sixStreak++; else G.sixStreak=0;
+  if(G.sixStreak>=3){
+    setMsg('连续三次6点，最近飞机返航！','Three 6s! Last plane returns');
+    const out = G.planes.filter(x=>x.p===G.turn && x.st!=='hangar' && x.st!=='done');
+    if(out.length) out[out.length-1].st='hangar'; G.busy=false; nextTurn(false); return;
+  }
+  const movs = legalPlanes(G.turn, G.dice);
+  if(!movs.length){ setMsg(`${PLAYERS[G.turn].cn} 掷出 ${G.dice} 点，无棋可动`,`${PLAYERS[G.turn].en} rolled ${G.dice}, no moves`); G.busy=false; setTimeout(()=>nextTurn(G.dice===6), 650); return; }
+  G.phase='move'; G.busy=false;
+  if(movs.length===1 || G.seats[G.turn]==='ai'){
+    const pick = G.seats[G.turn]==='ai' ? movs.sort((a,b)=>(G.planes[b].st==='hangar'?1:0)-(G.planes[a].st==='hangar'?1:0))[0] : movs[0];
+    setTimeout(()=>executeMove(pick, true), 380);
+  } else setMsg(`掷出 ${G.dice} 点，请点击闪烁飞机`,`Rolled ${G.dice}, tap a flashing plane`);
+  syncUI();
+}
+function onPlaneClick(idx){
+  if(G.busy || G.pending || isHandoffPaused || G.phase!=='move' || G.seats[G.turn]!=='human') return;
+  if(G.net!=='local' && G.turn!==G.mySeat) return;
+  if(!legalPlanes(G.turn, G.dice).includes(idx)) return;
+  if(G.net==='join'){
+    if(!hostConn || !hostConn.open){ triggerHostMigration('房主通道断开'); return; }
+    G.pending = true; planeEls.forEach(el=>el.classList.remove('flash'));
+    hostConn.send({type:'move', seat:G.mySeat, idx}); return;
+  }
+  executeMove(idx, true);
+}
+const wait = ms => new Promise(r=>setTimeout(r,ms));
+async function executeMove(idx, bcast){
+  if(G.busy) return; G.busy=true; if(bcast && G.net==='host') broadcast({type:'move', idx});
+  const pl = G.planes[idx], P = PLAYERS[pl.p], el = planeEls[idx]; el.classList.remove('flash');
+  if(pl.st==='hangar'){ pl.st='launch'; pl.pos=0; el.classList.add('hop'); syncUI(); await wait(280); el.classList.remove('hop'); G.busy=false; nextTurn(true); return; }
+  let steps = G.dice, dir = 1;
+  while(steps>0){
+    if(pl.st==='launch'){ pl.st='track'; pl.pos=0; }
+    else if(pl.st==='track'){ if(pl.pos===49){ pl.st='lane'; pl.pos=0; } else pl.pos++; }
+    else if(pl.st==='lane'){
+      pl.pos += dir;
+      if(pl.pos===6){
+        if(steps===1){
+          pl.st='done'; el.classList.add('vanish');
+          const f=document.createElement('div'); f.className='float-pts'; f.textContent='+1 🏁'; f.style.left='50%'; f.style.top='50%'; document.getElementById('board').appendChild(f); setTimeout(()=>f.remove(),900);
+          speak(`${P.cn}抵达终点`); await wait(480); G.busy=false;
+          if(G.planes.filter(x=>x.p===pl.p && x.st==='done').length===4){
+            G.phase='over'; G.winner=pl.p; syncUI();
+            if(G.net==='host'){
+              broadcast({type:'win', winner:pl.p, snap:snapState()});
+              broadcast({type:'backup', snap:snapState()});
+              setTimeout(()=>{ if(G.phase==='over' && G.net==='host') broadcast({type:'win', winner:pl.p, snap:snapState()}); }, 1200);
+            }
+            setMsg(`🏆 恭喜${P.cn}获胜！`, `🏆 CONGRATULATIONS ${P.en.toUpperCase()} WINS!`);
+            speak(`恭喜${P.cn}获胜`); startWinFx(pl.p); return;
+          }
+          nextTurn(G.dice===6); return;
+        } else dir = -1;
+      }
+    }
+    steps--; el.classList.add('hop'); syncUI(); if(G.passKnock && pl.st==='track') checkKnock(pl, false); await wait(230); el.classList.remove('hop');
+  }
+  if(pl.st==='track'){
+    checkKnock(pl, true); const absIdx = (P.startIdx + pl.pos)%52;
+    if(RING_CLS[absIdx%4]===P.cls && pl.pos!==49){
+      if(absIdx===P.superFrom){ pl.pos += (P.superTo - absIdx + 52)%52; setMsg(`${P.cn} 触发超级飞行！`,`${P.en} Super Fly!`); el.classList.add('hop'); syncUI(); checkKnock(pl, true); await wait(320); el.classList.remove('hop'); }
+      else { setMsg(`${P.cn} 同色逐格连飞！`,`${P.en} Same-color Chain Move!`); for(let j=0;j<4;j++){ pl.pos++; el.classList.add('hop'); syncUI(); if(G.passKnock) checkKnock(pl, j===3); else if(j===3) checkKnock(pl, true); await wait(200); el.classList.remove('hop'); } }
+    }
+  }
+  G.busy=false; nextTurn(G.dice===6);
+}
+function checkKnock(mover, isFinal){ if(!isFinal && !G.passKnock) return; const [mc,mr]=getCoord(mover); G.planes.forEach(o=>{ if(o.p!==mover.p && o.st==='track'){ const [oc,or]=getCoord(o); if(oc===mc && or===mr){ o.st='hangar'; o.pos=0; speak(`击落${PLAYERS[o.p].cn}`); } } }); }
+
+function tryFlushRejoin(){
+  if(G.net!=='host' || !pendingRejoin || G.busy || isHandoffPaused) return;
+  if(G.turn !== G.mySeat || G.phase !== 'roll') return;
+  const { slot, conn } = pendingRejoin;
+  isHandoffPaused = true; clearAiTimer(); syncUI();
+  setMsg(`暂停操作：正在向 ${PLAYERS[slot].cn} 同步房主进度…`, `Paused: syncing ${PLAYERS[slot].en}...`);
+  try{
+    conn.send({ type:'sync_state', seat:slot, state:snapState(), needAck:true });
+  }catch(e){ finishHandoffTimeout(); return; }
+  if(handoffTimer) clearTimeout(handoffTimer);
+  handoffTimer = setTimeout(finishHandoffTimeout, 8000);
+}
+function nextTurn(extra){
+  if(!extra){ G.turn=(G.turn+1)%4; G.sixStreak=0; }
+  G.nextTurn = G.turn;
+  G.phase='roll'; syncUI();
+  if(G.net==='host') broadcast({type:'backup', snap:snapState()});
+  tryFlushRejoin();
+  if(!isHandoffPaused) checkAiStep();
+}
+function checkAiStep(){
+  clearAiTimer();
+  if(G.phase==='roll' && G.seats[G.turn]==='ai' && (G.net==='local' || G.net==='host') && !isHandoffPaused){
+    aiTimer = setTimeout(()=>{
+      aiTimer = null;
+      if(G.phase==='roll' && !G.busy && !isHandoffPaused) performRoll(Math.floor(Math.random()*6)+1, true);
+    }, 550);
+  }
+}
+function quitTurn(){
+  if(document.getElementById('btnQuit').disabled) return; const who = G.turn; G.seats[who]='ai'; reservedOffline[who]=null;
+  setMsg(`${PLAYERS[who].cn} 已放弃，由 AI 接管`,`${PLAYERS[who].en} quit, AI takes over`);
+  if(G.net==='host') broadcast({type:'quit', seat:who}); else if(G.net==='join' && hostConn) hostConn.send({type:'quit', seat:who});
+  syncUI(); if(G.phase==='roll') checkAiStep(); else if(G.phase==='move'){ const movs=legalPlanes(who, G.dice); if(movs.length) executeMove(movs[0], true); }
+}
+function getUid(){
+  let u = '';
+  try{ u = localStorage.getItem('ac_uid') || ''; }catch(e){}
+  if(!u){ u = 'u_' + Math.random().toString(36).slice(2,10) + Date.now().toString(36); try{ localStorage.setItem('ac_uid', u); }catch(e){} }
+  return u;
+}
+const PEER_CFG = undefined;
+function ensurePeer(cb, onErr){
+  if(window.Peer) return cb();
+  const urls = [
+    ['https:/','unpkg.com','peerjs@1.5.2','dist','peerjs.min.js'].join('/'),
+    ['https:/','cdn.jsdelivr.net','npm','peerjs@1.5.4','dist','peerjs.min.js'].join('/')
+  ];
+  let idx = 0;
+  const tryLoad = () => {
+    if(idx >= urls.length){ if(onErr) onErr(); return; }
+    const s = document.createElement('script'); s.src = urls[idx++]; let done = false;
+    const t = setTimeout(()=>{ if(!done){ done=true; s.remove(); tryLoad(); } }, 4000);
+    s.onload = ()=>{ if(!done){ done=true; clearTimeout(t); cb(); } };
+    s.onerror = ()=>{ if(!done){ done=true; clearTimeout(t); s.remove(); tryLoad(); } };
+    document.head.appendChild(s);
+  };
+  tryLoad();
+}
+function setRetryBtnVisible(v){
+  const b = document.getElementById("btnRetryNet");
+  if(b) b.style.display = v ? "block" : "none";
+}
+function clearAutoRejoinTimer(){ if(autoRejoinTimer){ clearTimeout(autoRejoinTimer); autoRejoinTimer = null; } }
+function resetAutoRejoinState(hideBtn=true){
+  clearAutoRejoinTimer(); autoRejoinCount = 0; isAutoRejoining = false; manualRetryNeeded = false; lastRejoinStatus = ""; lastOfflineKind = 'self';
+  if(hideBtn) setRetryBtnVisible(false);
+}
+function cleanupNet(clearCode=false){
+  clearAiTimer(); clearHandoff(); resetAutoRejoinState(true); joiningGuest = false; isPromotingHost = false;
+  if(hbTimer){ clearInterval(hbTimer); hbTimer=null; }
+  if(peer){ try{peer.destroy();}catch(e){} }
+  peer=null; conns={}; hostConn=null; backupSnap=null;
+  if(clearCode){ roomCode=''; G.hostSeat=-1; try{ sessionStorage.removeItem('ac_host_room'); }catch(e){} }
+  const jb=document.getElementById('btnJoinDo'); if(jb) jb.disabled=false;
+  updateDebugTags();
+}
+function cancelNet(){ cleanupNet(true); G.net='local'; showModal('mStart'); }
+function startHostHb(){
+  if(hbTimer) clearInterval(hbTimer);
+  hbTimer = setInterval(()=>{
+    const now = Date.now();
+    [0,1,2,3].forEach(s=>{ if(s!==G.mySeat && conns[s]){ if(now - lastPong[s] > 11000) dropGuest(s); else { try{ conns[s].send({type:'ping'}); }catch(e){ dropGuest(s); } } } });
+  }, 3000);
+}
+function bindHostPeer(code){
+  if(peer){ try{peer.destroy();}catch(e){} }
+  peer = new Peer('ac39-' + code, PEER_CFG);
+  peer.on('open', ()=>{
+    G.hostSeat = G.mySeat;
+    document.getElementById('hostCode').textContent = code;
+    updateHostLobbyText();
+    setMsg(`房间 ${code} 已就绪（${G.seats.filter(x=>x==='human').length}/4）`, `Room ${code} ready`);
+    startHostHb();
+  });
+  peer.on('disconnected', ()=>{
+    setMsg(`正在恢复原房间 ${code} 连接（房间号不变）…`, `Restoring room ${code}...`);
+    try{ peer.reconnect(); }catch(e){}
+  });
+  peer.on('error', err=>{
+    if(err && err.type==='unavailable-id' && !G.started){
+      roomCode = String(Math.floor(1000+Math.random()*9000));
+      try{ sessionStorage.setItem('ac_host_room', roomCode); }catch(e){}
+      setTimeout(()=>bindHostPeer(roomCode), 400);
+    } else if(err && err.type==='network'){
+      document.getElementById('hostList').textContent = '信令波动，请稍后重试';
+      setMsg('信令波动，请稍后重试', 'Network fluctuation, please retry');
+    } else {
+      document.getElementById('hostList').textContent = '联机服务异常: ' + (err && err.type ? err.type : '网络受限');
+    }
+  });
+  peer.on('connection', c=>bindGuestConn(c));
+}
+function copyRoomCode(){
+  const txt = (roomCode || document.getElementById('hostCode').textContent || '').trim();
+  if(!txt || txt==='----') return;
+  const btn = document.getElementById('btnCopyCode');
+  const markDone = () => {
+    if(btn){ btn.textContent = '✅ 已复制'; setTimeout(()=>{ if(btn) btn.textContent = '📋 复制'; }, 1800); }
+    setMsg(`已复制房间号 ${txt}`, `Copied room code ${txt}`);
+  };
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(txt).then(markDone).catch(()=>fallbackCopy(txt, markDone));
+  } else fallbackCopy(txt, markDone);
+}
+function fallbackCopy(txt, cb){
+  const ta = document.createElement('textarea');
+  ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta); ta.focus(); ta.select();
+  try{ document.execCommand('copy'); }catch(e){}
+  ta.remove(); if(cb) cb();
+}
+function openHost(){
+  cleanupNet(false); G.net='host'; G.mySeat=0;
+  initDatasetForHost();
+  let saved = '';
+  try{ saved = sessionStorage.getItem('ac_host_room') || ''; }catch(e){}
+  roomCode = (saved && saved.length===4) ? saved : String(Math.floor(1000+Math.random()*9000));
+  try{ sessionStorage.setItem('ac_host_room', roomCode); }catch(e){}
+  document.getElementById('hostCode').textContent = roomCode;
+  document.getElementById('hostList').textContent = '正在连接联机服务器…';
+  updateDebugTags();
+  showModal('mHost');
+  ensurePeer(()=>bindHostPeer(roomCode), ()=>{
+    document.getElementById('hostList').textContent = '联机组件加载失败，请检查网络后重试';
+  });
+}
+document.addEventListener('visibilitychange', ()=>{
+  if(document.visibilityState==='visible' && G.net==='host' && roomCode){
+    if(!peer || peer.destroyed || peer.disconnected){
+      setMsg(`正在恢复原房间 ${roomCode} 连接（房间号不变）…`, `Restoring room ${roomCode}...`);
+      try{
+        if(peer && !peer.destroyed) peer.reconnect();
+        else ensurePeer(()=>bindHostPeer(roomCode));
+      }catch(e){ ensurePeer(()=>bindHostPeer(roomCode)); }
+    } else {
+      setMsg(`房间 ${roomCode} 连接已恢复（${G.seats.filter(x=>x==='human').length}/4）`, `Room ${roomCode} restored`);
+    }
+  }
+});
+window.addEventListener("online", ()=>{
+  if(G.net==="host" && roomCode && (!peer || peer.destroyed || peer.disconnected)){
+    setMsg(`网络恢复，正在重连原房间 ${roomCode}…`, `Network back, restoring ${roomCode}...`);
+    try{ peer.reconnect(); }catch(e){ ensurePeer(()=>bindHostPeer(roomCode)); }
+  } else if(G.net==="join" && roomCode && G.started && G.phase!=="over"){
+    lastOfflineKind = 'self';
+    checkGuestConnectionHealth(true);
+  }
+});
+function dropGuest(s){
+  if(conns[s]){ try{conns[s].close();}catch(e){} delete conns[s]; }
+  if(G.seats[s]==='human'){
+    G.seats[s]='ai'; reservedOffline[s] = seatUids[s] || true;
+    broadcast({type:'quit', seat:s}); syncUI();
+    if(G.started && G.turn===s){ setMsg(`${PLAYERS[s].cn} 断线，AI 临时接管`,`${PLAYERS[s].en} offline, AI acting`); checkAiStep(); }
+  }
+}
+function bindGuestConn(c){
+  let mySlot = -1;
+  c.on('data', d=>{
+    if(d.type==='pong' && mySlot>=0){ lastPong[mySlot]=Date.now(); return; }
+    if(d.type==='sync_ack' && d.ok && pendingRejoin && pendingRejoin.slot===d.seat && pendingRejoin.conn===c){
+      const s = d.seat; clearHandoff(); mySlot = s; conns[s] = c; lastPong[s] = Date.now();
+      reservedOffline[s] = null; G.seats[s] = 'human';
+      broadcast({type:'rejoin', seat:s, seats:G.seats, hostSeat:G.hostSeat, uids:seatUids, reserved:reservedOffline}); syncUI();
+      setMsg(`${PLAYERS[s].cn} 已成功同步并接管原颜色！`, `${PLAYERS[s].en} synced & resumed control!`);
+      if(G.phase==='roll') checkAiStep(); return;
+    }
+    if(d.type==='hello'){
+      let slot = seatUids.indexOf(d.uid);
+      if(!G.started){
+        if(slot >= 0){
+          if(conns[slot] && conns[slot]!==c){ try{conns[slot].close();}catch(e){} }
+          mySlot = slot; conns[slot] = c; lastPong[slot] = Date.now(); G.seats[slot] = 'human'; reservedOffline[slot]=null;
+          updateHostLobbyText(); c.send({type:'welcome', seat:slot, hostSeat:G.hostSeat, passKnock:G.passKnock}); return;
+        }
+        slot = [1,2,3].find(i=>G.seats[i]!=='human');
+        if(slot===undefined){ c.send({type:'err',msg:'游戏房间已满员 / Room is full'}); setTimeout(()=>c.close(),300); return; }
+        seatUids[slot]=d.uid; mySlot=slot; conns[slot]=c; lastPong[slot]=Date.now(); G.seats[slot]='human';
+        updateHostLobbyText(); c.send({type:'welcome', seat:slot, hostSeat:G.hostSeat, passKnock:G.passKnock}); return;
+      }
+      if(slot >= 0 && reservedOffline[slot]){
+        if(conns[slot] && conns[slot]!==c){ try{conns[slot].close();}catch(e){} }
+        mySlot = slot; conns[slot] = c; lastPong[slot] = Date.now();
+        pendingRejoin = { slot, conn: c };
+        c.send({type:'rejoin_wait', msg:`收到 ${PLAYERS[slot].cn} 重连请求，等待安全回合交接…`});
+        setMsg(`收到 ${PLAYERS[slot].cn} 重连请求，等待新房主回合交接…`, `${PLAYERS[slot].en} rejoining, waiting for host turn...`);
+        tryFlushRejoin(); return;
+      }
+      c.send({type:'err',msg:'对局已开始，无法加入 / Match already started'});
+      setTimeout(()=>c.close(),300); return;
+    }
+    const fromSeat = (d.seat!==undefined) ? d.seat : mySlot;
+    if(fromSeat<0 || fromSeat>3 || isHandoffPaused) return;
+    lastPong[fromSeat] = Date.now();
+    if(d.type==='roll' && G.turn===fromSeat) performRoll(d.val, true);
+    else if(d.type==='move' && G.turn===fromSeat) executeMove(d.idx, true);
+    else if(d.type==='quit'){ G.seats[fromSeat]='ai'; reservedOffline[fromSeat]=null; broadcast({type:'quit',seat:fromSeat}); syncUI(); if(G.turn===fromSeat) checkAiStep(); }
+  });
+  c.on('close', ()=>{ if(pendingRejoin && pendingRejoin.conn===c) finishHandoffTimeout(); else if(mySlot>=0 && conns[mySlot]===c) dropGuest(mySlot); });
+}
+function electNextHostSeat(oldHost){
+  const humans = [];
+  for(let i=0;i<4;i++){
+    if(i===oldHost) continue;
+    if(i===G.mySeat || G.seats[i]==='human') humans.push(i);
+  }
+  if(!humans.length) return G.mySeat;
+  for(let k=1;k<=4;k++){
+    const cand = (oldHost + k) % 4;
+    if(humans.includes(cand)) return cand;
+  }
+  return Math.min(...humans);
+}
+function triggerHostMigration(reason='房主断线'){
+  if(isPromotingHost || G.net!=='join' || !G.started || G.phase==='over') return;
+  isPromotingHost = true;
+  clearAiTimer(); clearHandoff(); clearAutoRejoinTimer();
+  autoRejoinCount = 0; isAutoRejoining = false; manualRetryNeeded = false; setRetryBtnVisible(false);
+  lastOfflineKind = 'host';
+  const prevPhase = G.phase, prevTurn = G.turn, prevDice = G.dice;
+  const oldHost = (backupSnap && backupSnap.hostSeat !== undefined && backupSnap.hostSeat >= 0) ? backupSnap.hostSeat : ((G.hostSeat >= 0) ? G.hostSeat : 0);
+  if(backupSnap){
+    const savedSeats = [...G.seats];
+    Object.assign(G, backupSnap);
+    G.planes = backupSnap.planes ? backupSnap.planes.map(x=>({...x})) : G.planes;
+    G.seats = backupSnap.seats ? [...backupSnap.seats] : savedSeats;
+    if(Array.isArray(backupSnap.uids)) seatUids = [...backupSnap.uids];
+    if(Array.isArray(backupSnap.reserved)) reservedOffline = [...backupSnap.reserved];
+    hostEpoch = (backupSnap.hostEpoch || hostEpoch) + 1;
+  } else hostEpoch++;
+  if(oldHost !== G.mySeat){
+    reservedOffline[oldHost] = seatUids[oldHost] || true;
+    G.seats[oldHost] = 'ai';
+  }
+  reservedOffline[G.mySeat] = null;
+  G.seats[G.mySeat] = 'human';
+
+  const electedHost = electNextHostSeat(oldHost);
+  if(electedHost !== G.mySeat){
+    isPromotingHost = false;
+    setMsg(`检测到房主（${PLAYERS[oldHost].cn}）断线，由 ${PLAYERS[electedHost].cn} 接任新房主，正在连接…`, `Host offline, ${PLAYERS[electedHost].en} taking over...`);
+    setTimeout(()=>{
+      if(G.net==='join' && G.started && G.phase!=='over') connectToRoom(roomCode, true, 0);
+    }, 1200);
+    return;
+  }
+
+  if(hbTimer){ clearInterval(hbTimer); hbTimer = null; }
+  if(hostConn){ try{hostConn.close();}catch(e){} hostConn = null; }
+  G.net = 'host'; G.hostSeat = G.mySeat; G.pending = false; G.busy = false;
+  G.turn = prevTurn; G.nextTurn = prevTurn; G.dice = prevDice;
+  G.phase = (prevPhase==='move' && prevTurn===G.mySeat && legalPlanes(prevTurn,prevDice).length) ? 'move' : 'roll';
+  conns = {}; lastPong = {}; drawDice(G.dice); syncUI();
+  setMsg(`检测到房主断线，本机已接管为新房主（世代 v${hostEpoch}）`, `Host offline, you are now Host (epoch ${hostEpoch})`);
+  if(G.phase==='roll') checkAiStep();
+
+  let claimRetries = 0;
+  const claim = () => {
+    if(G.net!=='host') { isPromotingHost = false; return; }
+    if(peer){ try{peer.destroy();}catch(e){} }
+    peer = new Peer('ac39-' + roomCode, PEER_CFG);
+    peer.on('open', ()=>{
+      isPromotingHost = false;
+      startHostHb();
+      broadcast({type:'backup', snap:snapState()});
+      syncUI();
+    });
+    peer.on('disconnected', ()=>{ try{ peer.reconnect(); }catch(e){} });
+    peer.on('error', err=>{
+      if(err && err.type==='unavailable-id' && claimRetries < 5){
+        claimRetries++;
+        setTimeout(claim, 1000 * claimRetries);
+      } else {
+        isPromotingHost = false;
+      }
+    });
+    peer.on('connection', c=>bindGuestConn(c));
+  };
+  claim();
+}
+function promoteToHost(){ triggerHostMigration('房主通道断开'); }
+function startHostMatch(){ showModal(null); initGameData(); broadcast({type:'start', seats:G.seats, hostSeat:G.hostSeat, passKnock:G.passKnock, snap:snapState()}); }
+function openJoin(){ cleanupNet(false); G.net='join'; G.hostSeat=-1; updateDebugTags(); document.getElementById('joinCode').value=''; document.getElementById('joinMsg').textContent=''; showModal('mJoin'); }
+function doJoin(){
+  const btn = document.getElementById('btnJoinDo'); if(btn.disabled) return;
+  const code = document.getElementById('joinCode').value.trim(); if(code.length!==4) return;
+  btn.disabled = true; roomCode = code;
+  backupSnap = null; G.net = 'join'; G.hostSeat=-1; G.pending = false; G.busy = false; joiningGuest = true;
+  document.getElementById('joinMsg').textContent = '正在连接房间…';
+  ensurePeer(()=>connectToRoom(code, false), ()=>{ joiningGuest=false; document.getElementById('joinMsg').textContent='联机组件加载失败，请检查网络'; btn.disabled=false; });
+}
+function applyHostSync(d){
+  clearAiTimer(); resetAutoRejoinState(true); G.pending=false; G.busy=false; isHandoffPaused=false; joiningGuest=false; isPromotingHost=false;
+  G.net='join'; G.mySeat=d.seat;
+  const st = d.state || {}; backupSnap = st;
+  if(st.planes) G.planes = st.planes.map(x=>({...x}));
+  if(st.seats) G.seats = [...st.seats];
+  if(Array.isArray(st.uids)) seatUids = [...st.uids];
+  if(Array.isArray(st.reserved)) reservedOffline = [...st.reserved];
+  G.hostSeat = (st.hostSeat !== undefined) ? st.hostSeat : 0;
+  if(st.hostEpoch) hostEpoch = st.hostEpoch;
+  G.started = st.started ?? true; G.winner = st.winner ?? -1;
+  G.turn=st.turn??G.turn; G.nextTurn=st.nextTurn??G.turn; G.phase=st.phase??G.phase; G.dice=st.dice??G.dice;
+  G.sixStreak=st.sixStreak??G.sixStreak; G.passKnock=st.passKnock??G.passKnock;
+  G.seats[G.mySeat]='human'; showModal(null); drawDice(G.dice); syncUI();
+  if(d.needAck && hostConn){
+    try{ hostConn.send({type:'sync_ack', seat:G.mySeat, ok:true, epoch:st.hostEpoch||hostEpoch}); }catch(e){}
+  }
+  const P = PLAYERS[G.turn];
+  setMsg(`${PLAYERS[G.mySeat].cn} 已成功同步并接管原颜色！（当前 ${P.cn}）`, `${PLAYERS[G.mySeat].en} synced & resumed control!`);
+}
+function isGuestLinkHealthy(){
+  if(G.net!=='join' || !roomCode) return false;
+  if(!peer || peer.destroyed || peer.disconnected) return false;
+  if(!hostConn || !hostConn.open) return false;
+  if(Date.now() - lastHostPing > 10500) return false;
+  return true;
+}
+function scheduleAutoRejoin(reason, kind='self'){
+  if(G.net!=='join' || !roomCode || !G.started || G.phase==='over' || isPromotingHost) return;
+  lastOfflineKind = kind;
+  if(kind === 'host'){
+    triggerHostMigration(reason);
+    return;
+  }
+  if(isAutoRejoining || autoRejoinTimer) return;
+  if(autoRejoinCount >= MAX_AUTO_REJOIN){
+    manualRetryNeeded = true;
+    setRetryBtnVisible(true);
+    setMsg(`本机自动重连已达 ${MAX_AUTO_REJOIN} 次（上次：${lastRejoinStatus||'失败'}），已停止，请检查网络后点击“重连”`, `Self auto-rejoin stopped (${MAX_AUTO_REJOIN}/${MAX_AUTO_REJOIN}), tap Retry`);
+    return;
+  }
+  const attempt = ++autoRejoinCount;
+  const delays = [1500, 3000, 5000];
+  const waitMs = delays[Math.min(attempt-1, delays.length-1)];
+  setMsg(`检测到本机断线（${reason}），${(waitMs/1000).toFixed(1)}s 后自动第 ${attempt}/${MAX_AUTO_REJOIN} 次重连…`, `Self offline (${reason}), retry ${attempt}/${MAX_AUTO_REJOIN}...`);
+  autoRejoinTimer = setTimeout(()=>{
+    autoRejoinTimer = null;
+    if(G.net!=='join' || !roomCode || !G.started || G.phase==='over' || isPromotingHost) return;
+    isAutoRejoining = true;
+    setMsg(`正在执行本机自动重连 ${attempt}/${MAX_AUTO_REJOIN}（上次：${lastRejoinStatus||'无'}）…`, `Rejoining ${attempt}/${MAX_AUTO_REJOIN}...`);
+    connectToRoom(roomCode, true, attempt);
+  }, waitMs);
+}
+function checkGuestConnectionHealth(forceCheck=false){
+  if(G.net!=='join' || !roomCode || !G.started || G.phase==='over' || isPromotingHost) return;
+  if(joiningGuest || isAutoRejoining || manualRetryNeeded) return;
+  const selfOffline = (navigator.onLine === false) || !peer || peer.destroyed || peer.disconnected;
+  const stale = (Date.now() - lastHostPing > 10500);
+  const connDead = (!hostConn || !hostConn.open);
+  if(selfOffline){
+    scheduleAutoRejoin('本机网络断开', 'self');
+  } else if(connDead || stale || (forceCheck && connDead)){
+    scheduleAutoRejoin(connDead ? '房主断线' : '房主心跳超时', 'host');
+  } else {
+    try{ hostConn.send({type:'ping'}); }catch(e){ scheduleAutoRejoin('发送探测失败', 'host'); }
+  }
+}
+function manualReconnectHost(){
+  if(!roomCode || G.net!=='join') return;
+  clearAutoRejoinTimer();
+  manualRetryNeeded = false;
+  setRetryBtnVisible(false);
+  isAutoRejoining = true;
+  lastRejoinStatus = '人工尝试中';
+  setMsg(`正在人工重连房间 ${roomCode}（累计自动已试 ${autoRejoinCount}/${MAX_AUTO_REJOIN} 次）…`, `Manual rejoin ${roomCode}...`);
+  connectToRoom(roomCode, true, 0);
+}
+function connectToRoom(code, isMigrate, attemptNum=0){
+  const aid = ++netAttemptId; joiningGuest = true;
+  if(hbTimer){ clearInterval(hbTimer); hbTimer = null; }
+  if(peer){ try{peer.destroy();}catch(e){} }
+  let settled = false;
+  let lastIceState = 'init', lastConnState = 'init';
+  const timer = setTimeout(()=>{
+    if(aid!==netAttemptId || settled) return; settled = true; joiningGuest = false; isAutoRejoining = false;
+    const selfOffline = (navigator.onLine === false) || !peer || peer.destroyed || peer.disconnected;
+    lastRejoinStatus = `第${attemptNum||'手动'}次超时`;
+    if(!isMigrate){
+      document.getElementById('joinMsg').textContent=`连接超时 [ICE:${lastIceState}/PC:${lastConnState}] / Timed out`;
+      document.getElementById('btnJoinDo').disabled=false;
+    } else if(G.started && G.phase!=='over'){
+      if(selfOffline){
+        if(attemptNum >= MAX_AUTO_REJOIN || attemptNum===0){ manualRetryNeeded=true; setRetryBtnVisible(true); setMsg(`本机重连超时（${lastRejoinStatus}），请点击“重连”`, 'Self rejoin timeout'); }
+        else scheduleAutoRejoin(lastRejoinStatus, 'self');
+      } else {
+        triggerHostMigration('房主连接超时');
+      }
+    }
+    try{ if(peer) peer.destroy(); }catch(e){}
+  }, 10000);
+  peer = PEER_CFG ? new Peer(PEER_CFG) : new Peer();
+  peer.on('open', ()=>{
+    if(aid!==netAttemptId) return;
+    hostConn = peer.connect('ac39-'+code, { reliable: true });
+    try{
+      const pc = hostConn.peerConnection;
+      if(pc){
+        pc.oniceconnectionstatechange = ()=>{ lastIceState = pc.iceConnectionState; };
+        pc.onconnectionstatechange = ()=>{ lastConnState = pc.connectionState; };
+      }
+    }catch(e){}
+    hostConn.on('open', ()=>{
+      if(aid!==netAttemptId) return; settled=true; clearTimeout(timer); lastHostPing=Date.now();
+      lastRejoinStatus = attemptNum>0 ? `第${attemptNum}/${MAX_AUTO_REJOIN}次成功` : '人工重连成功';
+      autoRejoinCount = 0; isAutoRejoining = false; manualRetryNeeded = false; setRetryBtnVisible(false);
+      hostConn.send({type:'hello', uid:getUid()});
+      hbTimer = setInterval(()=>checkGuestConnectionHealth(false), 3500);
+    });
+    hostConn.on('data', d=>{
+      if(aid!==netAttemptId) return; lastHostPing=Date.now();
+      if(d.type==='ping'){ try{hostConn.send({type:'pong'});}catch(e){} return; }
+      if(d.type==='backup'){ backupSnap=d.snap; if(d.snap){ if(d.snap.hostSeat!==undefined) G.hostSeat=d.snap.hostSeat; if(d.snap.hostEpoch) hostEpoch=d.snap.hostEpoch; if(Array.isArray(d.snap.uids)) seatUids=[...d.snap.uids]; if(Array.isArray(d.snap.reserved)) reservedOffline=[...d.snap.reserved]; updateDebugTags(); } return; }
+      if(d.type==='rejoin_wait'){ setMsg(`${d.msg}（${lastRejoinStatus||'已连上'}）`, 'Waiting for host turn to sync...'); document.getElementById('joinMsg').textContent=d.msg; return; }
+      if(d.type==='err'){ settled=true; joiningGuest=false; isAutoRejoining=false; clearTimeout(timer); document.getElementById('joinMsg').textContent=d.msg; document.getElementById('btnJoinDo').disabled=false; return; }
+      if(d.type==='welcome'){ joiningGuest=false; G.mySeat=d.seat; G.hostSeat=(d.hostSeat!==undefined)?d.hostSeat:0; G.passKnock=d.passKnock; updateDebugTags(); document.getElementById('joinMsg').textContent=`已入座 ${PLAYERS[d.seat].cn}，等待房主开始…`; }
+      else if(d.type==='start'){ joiningGuest=false; clearAiTimer(); G.pending=false; backupSnap=d.snap||null; if(d.snap){ if(d.snap.hostEpoch) hostEpoch=d.snap.hostEpoch; if(Array.isArray(d.snap.uids)) seatUids=[...d.snap.uids]; if(Array.isArray(d.snap.reserved)) reservedOffline=[...d.snap.reserved]; } G.hostSeat=(d.hostSeat!==undefined)?d.hostSeat:0; G.seats=[...d.seats]; G.passKnock=d.passKnock; showModal(null); initGameData(); }
+      else if(d.type==='sync_state'){ settled=true; clearTimeout(timer); applyHostSync(d); }
+      else if(d.type==='rejoin'){ if(d.seats) G.seats=[...d.seats]; if(Array.isArray(d.uids)) seatUids=[...d.uids]; if(Array.isArray(d.reserved)) reservedOffline=[...d.reserved]; if(d.hostSeat!==undefined) G.hostSeat=d.hostSeat; G.seats[d.seat]='human'; syncUI(); setMsg(`${PLAYERS[d.seat].cn} 已成功同步并接管原颜色！`,`${PLAYERS[d.seat].en} synced & resumed control!`); }
+      else if(d.type==='roll'){ G.pending=false; performRoll(d.val, false); }
+      else if(d.type==='move'){ G.pending=false; executeMove(d.idx, false); }
+      else if(d.type==='quit'){ G.pending=false; G.seats[d.seat]='ai'; syncUI(); }
+      else if(d.type==='win'){ G.pending=false; if(d.snap) backupSnap=d.snap; if(G.phase!=='over'){ G.phase='over'; G.winner=d.winner; const wp=PLAYERS[d.winner]; syncUI(); setMsg(`🏆 恭喜${wp.cn}获胜！`, `🏆 CONGRATULATIONS ${wp.en.toUpperCase()} WINS!`); speak(`恭喜${wp.cn}获胜`); startWinFx(d.winner); } }
+    });
+    hostConn.on('close', ()=>{
+      if(aid!==netAttemptId || joiningGuest || G.net!=='join' || !G.started || G.phase==='over') return;
+      isAutoRejoining = false;
+      const selfOffline = (navigator.onLine === false) || !peer || peer.destroyed || peer.disconnected;
+      lastRejoinStatus = attemptNum>0 ? `第${attemptNum}/${MAX_AUTO_REJOIN}次失败` : '连接关闭';
+      scheduleAutoRejoin(selfOffline ? '本机连接关闭' : '房主连接关闭', selfOffline ? 'self' : 'host');
+    });
+  });
+  peer.on('error', err=>{
+    if(aid!==netAttemptId) return; clearTimeout(timer); joiningGuest=false; isAutoRejoining=false;
+    const et = (err && err.type) ? err.type : 'network';
+    const selfOffline = (navigator.onLine === false) || !peer || peer.destroyed || peer.disconnected || ['network','disconnected','socket-error','server-error'].includes(et);
+    const isHostOffline = !selfOffline && (et === 'peer-unavailable');
+    lastOfflineKind = isHostOffline ? 'host' : 'self';
+    const reason = isHostOffline ? 'peer-unavailable' : et;
+    lastRejoinStatus = attemptNum>0 ? `第${attemptNum}/${MAX_AUTO_REJOIN}次失败(${reason})` : `人工失败(${reason})`;
+    if(!isMigrate && !settled){
+      settled=true;
+      document.getElementById('joinMsg').textContent = isHostOffline
+        ? `房主未在线(peer-unavailable) [ICE:${lastIceState}/PC:${lastConnState}]`
+        : (selfOffline ? `本机信令波动(${et}) [ICE:${lastIceState}]` : `连接失败(${et}) [ICE:${lastIceState}/PC:${lastConnState}]`);
+      document.getElementById('btnJoinDo').disabled=false;
+    } else if(G.started && G.phase!=='over'){
+      if(isHostOffline){
+        triggerHostMigration('peer-unavailable');
+      } else {
+        if(attemptNum >= MAX_AUTO_REJOIN || attemptNum===0){
+          manualRetryNeeded=true; setRetryBtnVisible(true);
+          setMsg(`本机重连停止（${lastRejoinStatus}），请检查网络后点击“重连”`, 'Self offline, auto-rejoin stopped');
+        } else scheduleAutoRejoin(reason, 'self');
+      }
+    }
+  });
+}
+function broadcast(msg){ Object.values(conns).forEach(c=>{ try{c.send(msg);}catch(e){} }); }
+buildBoard(); drawDice(6);
+</script>
+</body>
+</html>
